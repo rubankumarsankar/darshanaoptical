@@ -3,8 +3,7 @@ import type { ShopContact } from "@/app/lib/shop-contact";
 export default function LocalBusinessSchema({ contact }: { contact: ShopContact }) {
   const telephone = contact.tel.replace("tel:", "");
   const schema = {
-    "@context": "https://schema.org",
-    "@type": "Optician",
+    "@type": ["Optician", "LocalBusiness"],
     "@id": "https://darshanaoptical.com/#business",
     name: contact.name,
     alternateName: [
@@ -37,22 +36,9 @@ export default function LocalBusinessSchema({ contact }: { contact: ShopContact 
     openingHoursSpecification: [
       {
         "@type": "OpeningHoursSpecification",
-        dayOfWeek: [
-          "Monday",
-          "Tuesday",
-          "Wednesday",
-          "Thursday",
-          "Friday",
-          "Saturday",
-        ],
+        dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
         opens: "09:30",
-        closes: "20:30",
-      },
-      {
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: ["Sunday"],
-        opens: "10:00",
-        closes: "14:00",
+        closes: "21:00",
       },
     ],
     hasMap: "https://maps.app.goo.gl/JCxKCYiuk4wPpQrh9",
@@ -65,16 +51,42 @@ export default function LocalBusinessSchema({ contact }: { contact: ShopContact 
       contactType: "customer service",
       availableLanguage: ["English", "Tamil"],
     },
+    parentOrganization: { "@id": "https://darshanaoptical.com/#organization" },
+    makesOffer: ["Computerised eye test", "Prescription glasses", "Spectacle frames", "Progressive lenses", "Sunglasses", "Contact lenses"].map((name) => ({
+      "@type": "Offer",
+      itemOffered: { "@type": "Service", name },
+    })),
     areaServed: ["Harur", "Dharmapuri", "Tamil Nadu"],
     sameAs: [
       "https://www.instagram.com/darshanaoptical3108/",
     ],
   };
 
+  const organization = {
+    "@type": "Organization",
+    "@id": "https://darshanaoptical.com/#organization",
+    name: contact.name,
+    url: "https://darshanaoptical.com/",
+    logo: { "@type": "ImageObject", url: "https://darshanaoptical.com/logo.png", width: 512, height: 512 },
+    email: contact.email,
+    telephone,
+    sameAs: schema.sameAs,
+  };
+  const website = {
+    "@type": "WebSite",
+    "@id": "https://darshanaoptical.com/#website",
+    url: "https://darshanaoptical.com/",
+    name: contact.name,
+    alternateName: "Darshana Opticals Harur",
+    inLanguage: "en-IN",
+    publisher: { "@id": "https://darshanaoptical.com/#organization" },
+  };
+  const graph = { "@context": "https://schema.org", "@graph": [website, organization, schema] };
+
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(graph) }}
     />
   );
 }

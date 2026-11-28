@@ -1,3 +1,4 @@
+import BreadcrumbSchema from "../components/seo/BreadcrumbSchema";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -27,5 +28,10 @@ export default function LensFinderLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return (
+    <>
+      <BreadcrumbSchema name="Lens Finder" path="/lens-finder" />
+      {children}
+    </>
+  );
 }

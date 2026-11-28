@@ -1,3 +1,4 @@
+import BreadcrumbSchema from "../components/seo/BreadcrumbSchema";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -26,5 +27,10 @@ export const metadata: Metadata = {
 };
 
 export default function ContactLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return (
+    <>
+      <BreadcrumbSchema name="Contact" path="/contact" />
+      {children}
+    </>
+  );
 }

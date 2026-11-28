@@ -1,3 +1,4 @@
+import BreadcrumbSchema from "../components/seo/BreadcrumbSchema";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -28,5 +29,10 @@ export default function GalleryLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return (
+    <>
+      <BreadcrumbSchema name="Gallery" path="/gallery" />
+      {children}
+    </>
+  );
 }
