@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Book an Eye Test | Darshana Optical",
     description:
       "Schedule your comprehensive computerized eye testing appointment online with our expert optometrists at Darshana Optical in Harur.",
-    url: "https://darshanaoptical.com/book-eye-test",
+    url: "https://www.darshanaoptical.com/book-eye-test",
   },
 };
 

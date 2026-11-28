@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     title: "Eyeglass Frames in Harur | Darshana Optical",
     description:
       "1200+ spectacle frames for men, women & kids. Full rim, half rim, rimless, aviators & more at Darshana Optical Harur.",
-    url: "https://darshanaoptical.com/frames",
+    url: "https://www.darshanaoptical.com/frames",
     images: [{ url: "/images/og-darshana-optical.jpg", width: 1200, height: 630 }],
   },
 };

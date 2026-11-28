@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     title: "Eyewear Offers | Darshana Optical Harur",
     description:
       "Check out the latest eyewear packages, frame discounts, and seasonal offers at Darshana Optical in Harur.",
-    url: "https://darshanaoptical.com/offers",
+    url: "https://www.darshanaoptical.com/offers",
   },
 };
 

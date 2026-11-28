@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     title: "Progressive Lenses in Harur | Darshana Optical",
     description:
       "Explore line-free progressive lenses in Harur. Enjoy smooth, uninterrupted distance, computer, and reading vision at Darshana Optical.",
-    url: "https://darshanaoptical.com/progressive",
+    url: "https://www.darshanaoptical.com/progressive",
     images: [{ url: "/images/og-darshana-optical.jpg", width: 1200, height: 630 }],
   },
 };

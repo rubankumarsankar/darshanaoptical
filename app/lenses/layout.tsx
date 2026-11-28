@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     title: "Eyeglass Lenses | Darshana Optical Harur",
     description:
       "Premium anti-glare, blue cut, photochromic & progressive lenses at Darshana Optical Harur. Expert fitting included.",
-    url: "https://darshanaoptical.com/lenses",
+    url: "https://www.darshanaoptical.com/lenses",
     images: [{ url: "/images/og-darshana-optical.jpg", width: 1200, height: 630 }],
   },
 };

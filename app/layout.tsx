@@ -20,7 +20,7 @@ const manrope = Manrope({
   preload: true,
 });
 
-const BASE_URL = "https://darshanaoptical.com";
+const BASE_URL = "https://www.darshanaoptical.com";
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),

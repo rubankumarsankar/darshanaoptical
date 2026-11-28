@@ -102,7 +102,7 @@ async function storeInfo() {
     tel: c.tel,
     email: escapeHtml(c.email),
     address: escapeHtml(`${c.address}, ${c.state}`),
-    websiteUrl: 'https://darshanaoptical.com',
+    websiteUrl: 'https://www.darshanaoptical.com',
   };
 }
 

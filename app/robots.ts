@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/api/", "/admin/", "/api-docs"],
       },
     ],
-    sitemap: "https://darshanaoptical.com/sitemap.xml",
-    host: "https://darshanaoptical.com",
+    sitemap: "https://www.darshanaoptical.com/sitemap.xml",
+    host: "https://www.darshanaoptical.com",
   };
 }

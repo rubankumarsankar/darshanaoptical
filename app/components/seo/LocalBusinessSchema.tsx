@@ -4,7 +4,7 @@ export default function LocalBusinessSchema({ contact }: { contact: ShopContact 
   const telephone = contact.tel.replace("tel:", "");
   const schema = {
     "@type": ["Optician", "LocalBusiness"],
-    "@id": "https://darshanaoptical.com/#business",
+    "@id": "https://www.darshanaoptical.com/#business",
     name: contact.name,
     alternateName: [
       "Darshana Opticals",
@@ -12,9 +12,9 @@ export default function LocalBusinessSchema({ contact }: { contact: ShopContact 
       "Darshana Opticals Harur",
       "Darshana Opticals Optical Store"
     ],
-    image: "https://darshanaoptical.com/images/og-darshana-optical.jpg",
-    logo: "https://darshanaoptical.com/logo.png",
-    url: "https://darshanaoptical.com/",
+    image: "https://www.darshanaoptical.com/images/og-darshana-optical.jpg",
+    logo: "https://www.darshanaoptical.com/logo.png",
+    url: "https://www.darshanaoptical.com/",
     telephone,
     email: contact.email,
     priceRange: "₹₹",
@@ -51,7 +51,7 @@ export default function LocalBusinessSchema({ contact }: { contact: ShopContact 
       contactType: "customer service",
       availableLanguage: ["English", "Tamil"],
     },
-    parentOrganization: { "@id": "https://darshanaoptical.com/#organization" },
+    parentOrganization: { "@id": "https://www.darshanaoptical.com/#organization" },
     makesOffer: ["Computerised eye test", "Prescription glasses", "Spectacle frames", "Progressive lenses", "Sunglasses", "Contact lenses"].map((name) => ({
       "@type": "Offer",
       itemOffered: { "@type": "Service", name },
@@ -65,22 +65,22 @@ export default function LocalBusinessSchema({ contact }: { contact: ShopContact 
 
   const organization = {
     "@type": "Organization",
-    "@id": "https://darshanaoptical.com/#organization",
+    "@id": "https://www.darshanaoptical.com/#organization",
     name: contact.name,
-    url: "https://darshanaoptical.com/",
-    logo: { "@type": "ImageObject", url: "https://darshanaoptical.com/logo.png", width: 512, height: 512 },
+    url: "https://www.darshanaoptical.com/",
+    logo: { "@type": "ImageObject", url: "https://www.darshanaoptical.com/logo.png", width: 512, height: 512 },
     email: contact.email,
     telephone,
     sameAs: schema.sameAs,
   };
   const website = {
     "@type": "WebSite",
-    "@id": "https://darshanaoptical.com/#website",
-    url: "https://darshanaoptical.com/",
+    "@id": "https://www.darshanaoptical.com/#website",
+    url: "https://www.darshanaoptical.com/",
     name: contact.name,
     alternateName: "Darshana Opticals Harur",
     inLanguage: "en-IN",
-    publisher: { "@id": "https://darshanaoptical.com/#organization" },
+    publisher: { "@id": "https://www.darshanaoptical.com/#organization" },
   };
   const graph = { "@context": "https://schema.org", "@graph": [website, organization, schema] };
 

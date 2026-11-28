@@ -1,4 +1,4 @@
-const BASE_URL = "https://darshanaoptical.com";
+const BASE_URL = "https://www.darshanaoptical.com";
 
 /** BreadcrumbList JSON-LD: Home › {name}. Helps Google show clean sitelinks. */
 export default function BreadcrumbSchema({ name, path }: { name: string; path: string }) {

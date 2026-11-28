@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     title: "Eye Testing in Harur | Darshana Optical",
     description:
       "Professional 6-step computerized eye testing in Harur with advanced autorefractometer, phoropter, and precision vision care at Darshana Optical.",
-    url: "https://darshanaoptical.com/eye-testing",
+    url: "https://www.darshanaoptical.com/eye-testing",
     images: [{ url: "/images/og-darshana-optical.jpg", width: 1200, height: 630 }],
   },
 };

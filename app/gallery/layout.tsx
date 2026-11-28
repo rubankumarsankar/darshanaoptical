@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Darshana Optical Gallery | Harur",
     description:
       "Explore photos of our modern showroom, eyecare equipment, frame collections, and optical clinic in Harur.",
-    url: "https://darshanaoptical.com/gallery",
+    url: "https://www.darshanaoptical.com/gallery",
   },
 };
 

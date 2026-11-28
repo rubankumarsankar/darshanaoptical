@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     title: "Contact Darshana Optical | Harur",
     description:
       "Visit Darshana Optical at TVK Nagar, Salem Bypass Road, opposite Vasanth & Co, Harur. Call 088705 71536. Open Mon–Sat 9:30 AM–8:30 PM, Sun 10 AM–2 PM.",
-    url: "https://darshanaoptical.com/contact",
+    url: "https://www.darshanaoptical.com/contact",
     images: [{ url: "/images/og-darshana-optical.jpg", width: 1200, height: 630 }],
   },
 };
