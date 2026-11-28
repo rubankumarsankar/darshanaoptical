@@ -6,7 +6,7 @@ export const PHONE_DISPLAY = "+91 88705 71536";
 export const PHONE_TEL = "tel:+918870571536";
 export const WHATSAPP_URL = "https://wa.me/918870571536";
 export const EMAIL = "darshanaoptical31@gmail.com";
-export const MAPS_URL = "https://maps.google.com/?cid=17446254256418647515";
+export const MAPS_URL = "https://share.google/vpBRWkmiHoHtNb01d";
 export const MAP_EMBED_URL =
   "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3899.886!2d78.47462!3d12.0559335!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bac65dd021a596d%3A0xf21d8bcfdefaeddb!2sDarshana%20Optical!5e0!3m2!1sen!2sin!4v1710000000000!5m2!1sen!2sin";
 

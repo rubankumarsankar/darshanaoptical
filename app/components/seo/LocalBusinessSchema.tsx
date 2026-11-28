@@ -41,7 +41,7 @@ export default function LocalBusinessSchema({ contact }: { contact: ShopContact 
         closes: "21:00",
       },
     ],
-    hasMap: "https://maps.google.com/?cid=17446254256418647515",
+    hasMap: "https://share.google/vpBRWkmiHoHtNb01d",
     currenciesAccepted: "INR",
     paymentAccepted: "Cash, UPI, Card",
     availableLanguage: ["English", "Tamil"],
@@ -59,7 +59,7 @@ export default function LocalBusinessSchema({ contact }: { contact: ShopContact 
     areaServed: ["Harur", "Dharmapuri", "Tamil Nadu"],
     sameAs: [
       "https://www.instagram.com/darshanaoptical3108/",
-      "https://maps.google.com/?cid=17446254256418647515",
+      "https://share.google/vpBRWkmiHoHtNb01d",
     ],
   };
 
