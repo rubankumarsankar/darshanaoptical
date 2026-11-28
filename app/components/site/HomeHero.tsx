@@ -46,12 +46,13 @@ export default function HomeHero() {
             <b>Harur</b>Authorized Essilor® &amp; ZEISS clinic
           </span>
           <h1 className={`${s.h1} ${s.up} ${s.d1}`}>
+            <span className="sr-only">Darshana Optical, Harur — </span>
             Clear vision.
             <br />
             Confident <span style={{ color: "var(--orange)" }}>you.</span>
           </h1>
           <p className={`${s.heroLede} ${s.up} ${s.d2}`}>
-            Get your eyes tested and choose comfortable glasses that suit your face, daily work and budget.
+            At Darshana Optical, Harur, get your eyes tested and choose comfortable glasses that suit your face, daily work and budget.
           </p>
           <div className={`${s.heroActions} ${s.up} ${s.d3}`}>
             <BookButton className={`${s.pill} ${s.pillOrange} ${s.btn} ${s.heroPrimary}`}>
