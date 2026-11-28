@@ -62,7 +62,7 @@ export function build(row: Record<string, unknown>): ShopContact {
     pincode,
     address: `${street}, ${city} ${pincode}`,
     hours: clean(row.opening_hours) || 'Monday to Sunday, 9:30 AM – 9:00 PM',
-    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${city}`)}`,
+    mapsUrl: "https://maps.google.com/?cid=17446254256418647515", // exact Google Maps listing (Harur)
   };
 }
 
