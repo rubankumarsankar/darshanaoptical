@@ -86,6 +86,31 @@ export const metadata: Metadata = {
       "Visit Darshana Optical in Harur for eye tests, prescription glasses, frames, progressive lenses and sunglasses.",
     images: ["/images/og-darshana-optical.jpg"],
   },
+  // Search-engine ownership codes. Paste each code into the matching
+  // Vercel environment variable and redeploy; empty ones are left out.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: {
+      ...(process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : {}),
+      ...(process.env.FACEBOOK_DOMAIN_VERIFICATION ? { "facebook-domain-verification": process.env.FACEBOOK_DOMAIN_VERIFICATION } : {}),
+    },
+  },
+  // Business and map details for Facebook, Instagram, WhatsApp and Bing link previews.
+  other: {
+    "geo.region": "IN-TN",
+    "geo.placename": "Harur, Dharmapuri, Tamil Nadu",
+    "geo.position": "12.0559335;78.477214",
+    ICBM: "12.0559335, 78.477214",
+    "place:location:latitude": "12.0559335",
+    "place:location:longitude": "78.477214",
+    "business:contact_data:street_address": "Salem Bypass Road, opposite Vasanth & Co",
+    "business:contact_data:locality": "Harur",
+    "business:contact_data:region": "Tamil Nadu",
+    "business:contact_data:postal_code": "636903",
+    "business:contact_data:country_name": "India",
+    "business:contact_data:phone_number": "+91 88705 71536",
+    "business:contact_data:website": BASE_URL,
+  },
   icons: {
     icon: "/favicon.ico",
     shortcut: "/favicon.ico",
