@@ -59,6 +59,7 @@ export default function LocalBusinessSchema({ contact }: { contact: ShopContact 
     areaServed: ["Harur", "Dharmapuri", "Tamil Nadu"],
     sameAs: [
       "https://www.instagram.com/darshanaoptical3108/",
+      "https://maps.app.goo.gl/JCxKCYiuk4wPpQrh9",
     ],
   };
 

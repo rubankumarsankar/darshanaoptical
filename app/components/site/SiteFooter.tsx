@@ -49,14 +49,16 @@ export default function SiteFooter({ cta = true }: { cta?: boolean }) {
       <div className={s.footer}>
         <div style={{ maxWidth: 1240, margin: "0 auto", padding: "56px 32px 28px", display: "flex", flexWrap: "wrap", gap: 40 }}>
           <div className={s.stack} style={{ flex: "2 1 280px", gap: 16 }}>
-            <Image src="/logo-white.png" alt="Darshana Optical" width={600} height={377} sizes="104px" style={{ width: 104, height: "auto" }} />
+            <Image src="/logo-white.png" alt="Darshana Optical (Darshana Opticals), Harur" width={600} height={377} sizes="104px" style={{ width: 104, height: "auto" }} />
             <p style={{ margin: 0, maxWidth: 340, fontSize: 16, lineHeight: 1.6 }}>
-              Quality eye care. Stylish eyewear. Better vision for a better life.
+              <strong>Darshana Optical</strong> (also known as Darshana Opticals) is an optical shop in Harur, Dharmapuri. Quality eye care, stylish eyewear, better vision for a better life.
             </p>
             <address className={s.footerContact}>
               <ShopText field="address" />
               <br />
               <ShopLink kind="tel"><ShopText field="phone" /></ShopLink> · <ShopLink kind="email" />
+              <br />
+              <ShopLink kind="maps">Darshana Optical on Google Maps</ShopLink>
             </address>
           </div>
           <nav aria-label="Explore" className={s.footerNav}>
@@ -77,7 +79,7 @@ export default function SiteFooter({ cta = true }: { cta?: boolean }) {
           </nav>
         </div>
         <div className={s.footerBase}>
-          <span>© {new Date().getFullYear()} Darshana Optical</span>
+          <span>© {new Date().getFullYear()} Darshana Optical · Darshana Opticals, Harur</span>
           <span style={{ display: "flex", gap: 18 }}>
             <Link href="/privacy-policy">Privacy policy</Link>
             <Link href="/terms-conditions">Terms &amp; conditions</Link>

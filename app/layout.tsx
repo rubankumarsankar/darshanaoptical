@@ -25,11 +25,11 @@ const BASE_URL = "https://darshanaoptical.com";
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
-    default: "Optical Shop in Harur | Darshana Optical",
+    default: "Darshana Optical (Darshana Opticals) | Optical Shop in Harur",
     template: "%s | Darshana Optical",
   },
   description:
-    "Eye tests, prescription glasses, frames, progressive lenses and sunglasses at Darshana Optical, Salem Bypass Road, Harur. Call +91 88705 71536.",
+    "Darshana Optical (Darshana Opticals), Harur — eye tests, prescription glasses, frames, progressive lenses and sunglasses on Salem Bypass Road. Call +91 88705 71536.",
   keywords: [
     "Darshana Optical",
     "Darshana Opticals",
@@ -63,7 +63,7 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true, "max-image-preview": "large" },
   },
   openGraph: {
-    title: "Optical Shop in Harur | Darshana Optical",
+    title: "Darshana Optical (Darshana Opticals) | Optical Shop in Harur",
     description:
       "Visit Darshana Optical in Harur for eye tests, prescription glasses, frames, progressive lenses and sunglasses.",
     url: BASE_URL,
@@ -81,7 +81,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Optical Shop in Harur | Darshana Optical",
+    title: "Darshana Optical (Darshana Opticals) | Optical Shop in Harur",
     description:
       "Visit Darshana Optical in Harur for eye tests, prescription glasses, frames, progressive lenses and sunglasses.",
     images: ["/images/og-darshana-optical.jpg"],

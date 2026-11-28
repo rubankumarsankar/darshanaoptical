@@ -19,8 +19,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: "/terms-conditions", priority: 0.3, changeFrequency: "yearly" as const },
   ];
 
+  const lastModified = new Date();
+
   return routes.map(({ url, priority, changeFrequency }) => ({
     url: `${base}${url}`,
+    lastModified,
     changeFrequency,
     priority,
   }));
