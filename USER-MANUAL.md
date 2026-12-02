@@ -121,9 +121,12 @@ Find the customer, see what they owe on each bill, enter the amount and method, 
 ### 5.9 Products (`/admin/products`)
 Every frame, lens, sunglass, accessory and service, with price, stock and photo. **+ Add product** to add one; open a product to change it.
 
+**HSN code** (under *+ Model, colour, size, material, HSN, description*) is printed on GST bills. Leave it empty and the usual code is used: frames 9003, lenses 9001, sunglasses 9004. Accessories and services have no default, so type their code if you charge GST on them.
+
 ### 5.10 Stock (`/admin/stock`) and New stock arrived (`/admin/new-stock`)
 - **Stock** shows what's in the shop and what's running low. Tabs: **Deliveries** (supplier bills), **Suppliers**, **History** (every stock movement).
 - **New stock arrived** — pick the supplier, add what came in and how much was paid. Stock goes up automatically.
+- **Paying a supplier later** (managers and owner) — in **Stock → Suppliers**, press **Pay** on the supplier. You see each unpaid delivery, oldest first. Enter the amount and how you paid (cash, UPI, bank, card); it clears the oldest delivery first and lowers what you owe. You can’t pay more than you owe. **Payments** shows every payment made to that supplier, including money paid at delivery.
 
 ---
 
@@ -135,11 +138,25 @@ Pick a month to see **money in**, **money out** and **what you kept**. Tabs:
 - **Payments** — every payment taken, with the bill and who took it.
 - **Expenses** — rent, salary, electricity and so on. Add an expense to record one; delete a wrong entry.
 
+**For your accountant** — pick a month and download a CSV file (opens in Excel or Google Sheets):
+
+| File | What is in it |
+|---|---|
+| Sales (every bill) | Each bill with items value, discount, taxable value, GST %, CGST, SGST, total, paid and balance |
+| GST summary by HSN | Quantity, taxable value, CGST and SGST per HSN code — the figures for GSTR-1. Cancelled bills are left out |
+| Payments received | Every payment, refunds as negative amounts |
+| Expenses | Every expense |
+| Stock deliveries | What each supplier billed, paid so far and still owed |
+| Payments to suppliers | Every payment made to a supplier |
+| All customers | Every customer and what they owe (not limited to the month) |
+
+Money paid to suppliers is not counted in **Money out**, the same as stock paid for at delivery: Money out is expenses only.
+
 ### 6.2 Monthly report (`/admin/report`)
 A plain-words summary of the month: sales, bills, expenses, what you kept, a comparison with last month, what sold most and where money went. **Download PDF** or **Send to my WhatsApp**.
 
 ### 6.3 Settings — Bills & tax, Activity
-- **Bills & tax** — GST and other bill extras.
+- **Bills & tax** — GST and other bill extras. When GST is on, bills are headed **Tax Invoice** and show the taxable value with **CGST** and **SGST** as two equal halves of the rate (for example 5% = 2.5% + 2.5%), plus an **HSN** column. With GST off, the heading is **Invoice**.
 - **Activity** — who did what and when (every create and change is recorded).
 
 ---
@@ -169,7 +186,8 @@ cp .env.example .env.local    # 2. create the environment file, then edit it (se
 node db/migrate.mjs           # 3. create all tables + seed users (FIRST TIME ONLY)
 node db/migrate_security.mjs  # 4. idempotent security migration (safe to re-run)
 npm run db:migrate:shop-details  # 5. opening hours + logo columns (safe to re-run)
-npm run dev                   # 6. development server at http://localhost:3000
+npm run db:migrate:gst-suppliers # 6. HSN codes + supplier payments (safe to re-run)
+npm run dev                   # 7. development server at http://localhost:3000
 npm run build && npm start    # production mode
 ```
 

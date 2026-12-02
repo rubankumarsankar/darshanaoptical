@@ -162,11 +162,72 @@ export default function MoneyPage() {
           })}
         </section>
 
-        <section aria-labelledby="expense-title" style={{ flex: '1 1 320px', minWidth: 0 }}>
+        <section aria-labelledby="expense-title" className={s.stack} style={{ flex: '1 1 320px', minWidth: 0, gap: 20 }}>
           <AddExpense onSaved={() => void refetch()} />
+          <Downloads />
         </section>
       </div>
     </>
+  );
+}
+
+const DOWNLOADS = [
+  { type: 'sales', label: 'Sales (every bill)', note: 'With taxable value, CGST and SGST' },
+  { type: 'gst-hsn', label: 'GST summary by HSN', note: 'For GSTR-1, cancelled bills left out' },
+  { type: 'payments', label: 'Payments received', note: 'Refunds show as negative' },
+  { type: 'expenses', label: 'Expenses', note: '' },
+  { type: 'purchases', label: 'Stock deliveries', note: 'What each supplier billed' },
+  { type: 'supplier-payments', label: 'Payments to suppliers', note: '' },
+  { type: 'customers', label: 'All customers', note: 'Not limited to the month' },
+] as const;
+
+/** Last day of a YYYY-MM month, or today if that month is not over yet. */
+function monthRange(month: string, today: string) {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  return { from: `${month}-01`, to: last < today ? last : today };
+}
+
+function Downloads() {
+  const today = shopDay();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const valid = /^\d{4}-\d{2}$/.test(month) && month <= today.slice(0, 7);
+  const { from, to } = valid ? monthRange(month, today) : { from: '', to: '' };
+
+  return (
+    <section aria-labelledby="dl-title" className={s.card} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <h2 id="dl-title" className={s.h3}>
+        For your accountant
+      </h2>
+      <label className={s.field}>
+        Month
+        <input className={s.input} type="month" value={month} max={today.slice(0, 7)} onChange={(e) => setMonth(e.target.value)} />
+      </label>
+      {!valid && <span className={s.help}>Pick a month that has started.</span>}
+      <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {DOWNLOADS.map((d) => {
+          const href = `/api/admin/export?${new URLSearchParams(d.type === 'customers' ? { type: d.type } : { type: d.type, from, to })}`;
+          return (
+            <li key={d.type}>
+              <a
+                href={valid ? href : undefined}
+                aria-disabled={!valid}
+                download
+                className={`${s.btn} ${s.btnLight}`}
+                style={{ width: '100%', justifyContent: 'space-between', minHeight: 52, textAlign: 'left', pointerEvents: valid ? undefined : 'none', opacity: valid ? 1 : 0.5 }}
+              >
+                <span>
+                  <strong style={{ display: 'block' }}>{d.label}</strong>
+                  {d.note && <span className={s.muted} style={{ fontSize: 13, fontWeight: 500 }}>{d.note}</span>}
+                </span>
+                <span aria-hidden>↓ CSV</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      <span className={s.help}>Opens in Excel or Google Sheets.</span>
+    </section>
   );
 }
 

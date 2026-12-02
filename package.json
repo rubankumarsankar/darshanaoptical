@@ -11,11 +11,11 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
+    "test": "node scripts/vitest.mjs run",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
+    "test:watch": "node scripts/vitest.mjs",
+    "test:coverage": "node scripts/vitest.mjs run --coverage",
     "db:migrate": "node db/migrate.mjs",
     "db:reset": "node db/reset.mjs --confirm-reset=darshana_optical",
     "db:seed": "node db/seed.mjs",
@@ -24,6 +24,7 @@
     "db:migrate:invoice-tax": "node db/migrate_invoice_tax.mjs",
     "db:migrate:shop-details": "node db/migrate_shop_details.mjs",
     "db:migrate:product-codes": "node db/migrate_product_codes.mjs",
+    "db:migrate:gst-suppliers": "node db/migrate_gst_suppliers.mjs",
     "seo:indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {

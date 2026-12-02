@@ -49,6 +49,8 @@ const settings = await import('@/app/api/admin/settings/route');
 const staff = await import('@/app/api/admin/staff/route');
 const suppliers = await import('@/app/api/admin/suppliers/route');
 const supplierById = await import('@/app/api/admin/suppliers/[id]/route');
+const supplierPayments = await import('@/app/api/admin/suppliers/[id]/payments/route');
+const exporter = await import('@/app/api/admin/export/route');
 const upload = await import('@/app/api/admin/upload/route');
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -108,6 +110,9 @@ const MATRIX: { name: string; allowed: Role[]; call: () => Promise<Response> }[]
   { name: 'GET /suppliers', allowed: ['admin', 'manager'], call: () => suppliers.GET(req('GET')) },
   { name: 'POST /suppliers', allowed: ['admin', 'manager'], call: () => suppliers.POST(req('POST', {})) },
   { name: 'PUT /suppliers/[id]', allowed: ['admin', 'manager'], call: () => supplierById.PUT(req('PUT', {}), params()) },
+  { name: 'GET /suppliers/[id]/payments', allowed: ['admin', 'manager'], call: () => supplierPayments.GET(req('GET'), params()) },
+  { name: 'POST /suppliers/[id]/payments', allowed: ['admin', 'manager'], call: () => supplierPayments.POST(req('POST', { amount: 1, method: 'cash' }), params()) },
+  { name: 'GET /export', allowed: ['admin', 'manager'], call: () => exporter.GET(req('GET', undefined, 'http://localhost/api/admin/export?type=sales')) },
   { name: 'POST /products', allowed: ['admin', 'manager'], call: () => products.POST(req('POST', {})) },
   { name: 'PUT /products/[id]', allowed: ['admin', 'manager'], call: () => productById.PUT(req('PUT', {}), params()) },
   { name: 'POST /upload', allowed: ['admin', 'manager'], call: () => upload.POST(req('POST', { dataUrl: 'x' })) },

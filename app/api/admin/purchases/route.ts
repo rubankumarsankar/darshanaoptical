@@ -5,6 +5,8 @@ import { validate, purchaseCreateSchema } from '@/app/lib/admin/validation';
 import { nextSequence } from '@/app/lib/admin/sequence';
 import { randomUUID } from 'crypto';
 import { money } from '@/app/lib/admin/simple';
+import { shopDate } from '@/app/lib/admin/date';
+import { hasTable } from '@/app/lib/admin/schema-features';
 
 async function GETHandler(request: Request) {
   const { error } = await requireRole('admin', 'manager');
@@ -53,6 +55,7 @@ async function POSTHandler(request: Request) {
 
   const year = new Date().getFullYear();
   const id = randomUUID();
+  const recordPayment = paid > 0 && await hasTable('supplier_payments');
   let purchase_number = '';
 
   try {
@@ -99,6 +102,17 @@ async function POSTHandler(request: Request) {
     // Update supplier balance
     if (balance > 0) {
       await tx.query('UPDATE suppliers SET balance = balance + ? WHERE id = ?', [balance, b.supplier_id]);
+    }
+
+    // Money handed over at delivery goes in the supplier's payment history too,
+    // once db:migrate:gst-suppliers has created it.
+    if (paid > 0 && recordPayment) {
+      await tx.query(
+        `INSERT INTO supplier_payments (id,supplier_id,supplier_name,amount,method,payment_date,applied_to,notes,paid_by)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+        [randomUUID(), b.supplier_id, b.supplier_name, paid, b.payment_method ?? 'cash', shopDate(),
+         `${purchase_number} ₹${paid.toFixed(2)}`, 'Paid at delivery', session.name]
+      );
     }
 
     await tx.query(

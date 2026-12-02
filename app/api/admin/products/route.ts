@@ -4,6 +4,8 @@ import { requireRole, requireSession } from '@/app/lib/admin/session';
 import { randomUUID } from 'crypto';
 import { productCreateSchema, validate } from '@/app/lib/admin/validation';
 import { nextProductCode } from '@/app/lib/admin/sequence';
+import { hasColumn } from '@/app/lib/admin/schema-features';
+import { hsnFor } from '@/app/lib/admin/gst';
 
 async function GETHandler(request: Request) {
   // Any signed-in user may browse the catalogue — the POS needs it.
@@ -47,17 +49,21 @@ async function POSTHandler(request: Request) {
   const selling_price = b.selling_price;
   const stock = b.stock;
   const low_stock_threshold = b.low_stock_threshold;
+  // HSN is saved once `npm run db:migrate:gst-suppliers` has added the column;
+  // an empty one takes the standard code for the category.
+  const withHsn = await hasColumn('products', 'hsn_code');
 
   await withTransaction(async (tx) => {
     // Next number in this category's sequence (FR-0001, FR-0002…), locked so two tills never share one.
     if (!code) code = await nextProductCode(tx, cat);
     await tx.query(
       `INSERT INTO products (id,product_code,name,brand,model,category,color,size,material,
-       purchase_price,selling_price,mrp,stock,low_stock_threshold,image_url,description,status)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active')`,
+       purchase_price,selling_price,mrp,stock,low_stock_threshold,image_url,description,status${withHsn ? ',hsn_code' : ''})
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active'${withHsn ? ',?' : ''})`,
       [id, code, b.name, b.brand, b.model || null, cat, b.color || null, b.size || null,
        b.material || null, purchase_price, selling_price, b.mrp ?? selling_price,
-       stock, low_stock_threshold, b.image_url || null, b.description || null]
+       stock, low_stock_threshold, b.image_url || null, b.description || null,
+       ...(withHsn ? [hsnFor(b.hsn_code, cat)] : [])]
     );
     await tx.query(
       `INSERT INTO audit_logs (id,action,entity,entity_id,details,performed_by,performed_by_role) VALUES (?,?,?,?,?,?,?)`,

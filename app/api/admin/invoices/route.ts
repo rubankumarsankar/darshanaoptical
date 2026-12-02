@@ -5,6 +5,8 @@ import { discountCap } from '@/app/lib/admin/simple';
 import { validate, invoiceCreateSchema } from '@/app/lib/admin/validation';
 import { nextSequence } from '@/app/lib/admin/sequence';
 import { randomUUID } from 'crypto';
+import { hasColumn } from '@/app/lib/admin/schema-features';
+import { hsnFor } from '@/app/lib/admin/gst';
 
 
 const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -41,6 +43,9 @@ async function POSTHandler(request: Request) {
     payment_method, amount_paid, notes, has_order, expected_date, frame_product, lens_product } = b;
   const id = randomUUID();
   let invoice_number = '';
+  // Each bill line keeps its own copy of the HSN code, so a later product edit
+  // never changes an old bill. Both columns come from db:migrate:gst-suppliers.
+  const [productHsn, lineHsn] = await Promise.all([hasColumn('products', 'hsn_code'), hasColumn('invoice_items', 'hsn_code')]);
 
   try {
     await withTransaction(async (tx) => {
@@ -50,7 +55,7 @@ async function POSTHandler(request: Request) {
       const reservedStock = new Map<string, number>();
       for (const item of items) {
         const [product] = await tx.query(
-          'SELECT id, product_code, name, category, selling_price, stock, status FROM products WHERE id=? FOR UPDATE',
+          `SELECT id, product_code, name, category, selling_price, stock, status${productHsn ? ', hsn_code' : ''} FROM products WHERE id=? FOR UPDATE`,
           [item.product_id]
         ) as any[];
         if (!product || product.status !== 'active') throw new Error(`Product is unavailable: ${item.product_id}`);
@@ -106,10 +111,11 @@ async function POSTHandler(request: Request) {
 
       for (const item of resolved) {
         await tx.query(
-          `INSERT INTO invoice_items (id,invoice_id,product_id,product_name,product_code,category,quantity,unit_price,discount,total)
-           VALUES (?,?,?,?,?,?,?,?,?,?)`,
+          `INSERT INTO invoice_items (id,invoice_id,product_id,product_name,product_code,category,quantity,unit_price,discount,total${lineHsn ? ',hsn_code' : ''})
+           VALUES (?,?,?,?,?,?,?,?,?,?${lineHsn ? ',?' : ''})`,
           [randomUUID(), id, item.product.id, item.product.name, item.product.product_code, item.product.category,
-            item.quantity, item.unitPrice, item.itemDiscount, item.total]
+            item.quantity, item.unitPrice, item.itemDiscount, item.total,
+            ...(lineHsn ? [hsnFor(item.product.hsn_code, item.product.category)] : [])]
         );
         if (item.product.category !== 'service') {
           await tx.query('UPDATE products SET stock = stock - ? WHERE id = ?', [item.quantity, item.product.id]);

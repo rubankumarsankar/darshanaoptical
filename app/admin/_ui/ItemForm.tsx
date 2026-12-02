@@ -7,6 +7,7 @@ import { adminPost, adminPut } from '@/app/lib/admin/api';
 import s from './simple.module.css';
 import { ErrorNote } from './parts';
 import { brandSuggestions, matchBrand } from '@/app/lib/admin/brands';
+import { DEFAULT_HSN, HSN_PATTERN } from '@/app/lib/admin/gst';
 
 export type ItemCategory = 'frame' | 'lens' | 'sunglass' | 'accessory' | 'service';
 
@@ -20,6 +21,7 @@ export interface ItemValues {
   color?: string | null;
   size?: string | null;
   material?: string | null;
+  hsn_code?: string | null;
   selling_price: string | number;
   purchase_price: string | number;
   mrp?: string | number | null;
@@ -69,6 +71,7 @@ export default function ItemForm({ item, initialName = '', noOpeningStock, known
     color: item?.color ?? '',
     size: item?.size ?? '',
     material: item?.material ?? '',
+    hsn_code: item?.hsn_code ?? '',
     selling_price: num(item?.selling_price),
     purchase_price: num(item?.purchase_price),
     mrp: num(item?.mrp),
@@ -83,7 +86,7 @@ export default function ItemForm({ item, initialName = '', noOpeningStock, known
   const [stockCount, setStockCount] = useState(String(startStock));
   const stockChanged = stockCount !== '' && Math.round(Number(stockCount)) !== startStock;
   const [active, setActive] = useState(item?.status !== 'inactive');
-  const [more, setMore] = useState(editing && !!(item?.model || item?.color || item?.size || item?.material || item?.description));
+  const [more, setMore] = useState(editing && !!(item?.model || item?.color || item?.size || item?.material || item?.description || (item?.hsn_code && item.hsn_code !== DEFAULT_HSN[item.category])));
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -117,6 +120,10 @@ export default function ItemForm({ item, initialName = '', noOpeningStock, known
       setError('The selling price is more than the MRP. Check both prices.');
       return;
     }
+    if (v.hsn_code.trim() && !HSN_PATTERN.test(v.hsn_code.trim())) {
+      setError('The HSN code should be 4 to 8 digits, like 9003.');
+      return;
+    }
     setBusy(true);
     const body = {
       name: v.name.trim().replace(/\s+/g, ' '),
@@ -126,6 +133,9 @@ export default function ItemForm({ item, initialName = '', noOpeningStock, known
       color: v.color.trim() || null,
       size: v.size.trim() || null,
       material: v.material.trim() || null,
+      // Empty: the standard HSN for the category is used on the bill. An edit
+      // from a screen that never loaded the HSN leaves the stored one alone.
+      ...(!editing || v.hsn_code.trim() || (item && 'hsn_code' in item) ? { hsn_code: v.hsn_code.trim() || null } : {}),
       selling_price: selling,
       purchase_price: Number(v.purchase_price) || 0,
       // Empty MRP: a new item takes the selling price; an edit clears the old MRP.
@@ -295,6 +305,17 @@ export default function ItemForm({ item, initialName = '', noOpeningStock, known
             <span>Material {optional}</span>
             <input className={s.input} value={v.material} onChange={set('material')} maxLength={100} placeholder="e.g. Acetate" />
           </label>
+          <label className={s.field} title="Printed on GST bills. Leave empty to use the usual code for this kind of item.">
+            <span>HSN code {optional}</span>
+            <input
+              className={s.input}
+              value={v.hsn_code}
+              onChange={set('hsn_code')}
+              inputMode="numeric"
+              maxLength={8}
+              placeholder={DEFAULT_HSN[category] ? `Usual: ${DEFAULT_HSN[category]}` : 'e.g. 9004'}
+            />
+          </label>
           <label className={s.field} style={{ gridColumn: '1 / -1' }}>
             <span>Description {optional}</span>
             <textarea className={s.input} value={v.description} onChange={set('description')} maxLength={2000} />
@@ -302,7 +323,7 @@ export default function ItemForm({ item, initialName = '', noOpeningStock, known
         </div>
       ) : (
         <button type="button" className={`${s.btn} ${s.btnDashed}`} style={{ alignSelf: 'flex-start', minHeight: 48 }} onClick={() => setMore(true)}>
-          + Model, colour, size, material, description
+          + Model, colour, size, material, HSN, description
         </button>
       )}
 

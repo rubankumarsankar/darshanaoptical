@@ -3,6 +3,7 @@ import { query, withTransaction, withDb } from '@/app/lib/db';
 import { requireRole, requireSession } from '@/app/lib/admin/session';
 import { validate, productUpdateSchema } from '@/app/lib/admin/validation';
 import { randomUUID } from 'crypto';
+import { hasColumn } from '@/app/lib/admin/schema-features';
 
 async function GETHandler(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { error } = await requireSession();
@@ -38,6 +39,9 @@ async function PUTHandler(request: Request, { params }: { params: Promise<{ id: 
       { status: 400 }
     );
   }
+  // HSN is only written when the request carries it and the column exists
+  // (added by `npm run db:migrate:gst-suppliers`).
+  const withHsn = b.hsn_code !== undefined && await hasColumn('products', 'hsn_code');
 
   await withTransaction(async (tx) => {
     await tx.query(
@@ -48,6 +52,7 @@ async function PUTHandler(request: Request, { params }: { params: Promise<{ id: 
        p.purchase_price??0, p.selling_price??0, p.mrp??p.selling_price??0, p.low_stock_threshold??5,
        p.image_url||null, p.description||null, p.status??'active', id]
     );
+    if (withHsn) await tx.query('UPDATE products SET hsn_code=? WHERE id=?', [b.hsn_code ?? null, id]);
     // Manual stock adjustment. The movement row records the product's real name and
     // code from the stored row — the request body need not carry them.
     if (adjust !== 0) {

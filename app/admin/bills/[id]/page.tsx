@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAdminFetch } from '@/app/lib/admin/useAdminFetch';
+import { hsnFor, splitGst } from '@/app/lib/admin/gst';
 import { adminPost, adminPut } from '@/app/lib/admin/api';
 import AdminLoader from '../../_ui/AdminLoader';
 import { ArrowLeft, Printer, Plus, CheckCircle, X, FileText, ClipboardList, Mail } from 'lucide-react';
@@ -94,6 +95,11 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   if (loading || !data) return <AdminLoader label="Loading invoice" />;
 
   const { invoice, items, payments, settings, eyeTest, customerEmail } = data;
+  // Bills made before the HSN update fall back to the standard code for the category.
+  const lineHsn = items.map((item) => hsnFor(item.hsn_code, item.category));
+  const showHsn = lineHsn.some(Boolean);
+  const taxed = Number(invoice.tax_amount) > 0;
+  const gst = splitGst(invoice.tax_amount, invoice.tax_rate);
 
   const printDocument = (mode: 'invoice' | 'prescription' | 'jobcard') => {
     setPrintMode(mode);
@@ -151,7 +157,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         </header>
 
         <div className="adm-bill-title-row">
-          <div><span className="adm-bill-kicker">Sales document</span><h2>Tax Invoice</h2></div>
+          <div><span className="adm-bill-kicker">Sales document</span><h2>{taxed ? 'Tax Invoice' : 'Invoice'}</h2></div>
           <div className="adm-bill-reference"><span>Invoice number</span><strong>{invoice.invoice_number}</strong><small>{fmtDate(invoice.created_at)}</small></div>
         </div>
 
@@ -163,12 +169,13 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
 
         <div className="adm-bill-items">
           <table>
-            <thead><tr><th>#</th><th>Description</th><th>Code</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+            <thead><tr><th>#</th><th>Description</th><th>Code</th>{showHsn && <th>HSN</th>}<th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
             <tbody>{items.map((item, index) => (
               <tr key={item.id}>
                 <td>{index + 1}</td>
                 <td><strong>{item.product_name}</strong><span>{item.category || 'Optical product'}</span></td>
                 <td>{item.product_code || 'Not listed'}</td>
+                {showHsn && <td>{lineHsn[index] || '—'}</td>}
                 <td>{item.quantity}</td>
                 <td>{fmt(item.unit_price)}</td>
                 <td>{fmt(item.total)}</td>
@@ -185,7 +192,13 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           <div className="adm-bill-totals">
             <div><span>Subtotal</span><strong>{fmt(invoice.subtotal)}</strong></div>
             {Number(invoice.discount_amount) > 0 && <div className="is-discount"><span>Discount ({Number(invoice.discount_percent).toFixed(1)}%)</span><strong>-{fmt(invoice.discount_amount)}</strong></div>}
-            {Number(invoice.tax_amount) > 0 && <div><span>GST ({Number(invoice.tax_rate).toFixed(1)}%)</span><strong>{fmt(invoice.tax_amount)}</strong></div>}
+            {taxed && (
+              <>
+                <div><span>Taxable value</span><strong>{fmt(Number(invoice.subtotal) - Number(invoice.discount_amount))}</strong></div>
+                <div><span>CGST ({gst.halfRate}%)</span><strong>{fmt(gst.cgst)}</strong></div>
+                <div><span>SGST ({gst.halfRate}%)</span><strong>{fmt(gst.sgst)}</strong></div>
+              </>
+            )}
             <div className="is-total"><span>Total</span><strong>{fmt(invoice.total)}</strong></div>
             <div><span>Amount paid</span><strong>{fmt(invoice.paid)}</strong></div>
             <div className={Number(invoice.balance) > 0 ? 'is-balance' : ''}><span>Balance due</span><strong>{fmt(invoice.balance)}</strong></div>

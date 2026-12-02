@@ -786,6 +786,13 @@ describe('Settings › shop hours and logo', () => {
   const base = { id: 1, shop_name: 'Darshana Optical', phone: '1', email: 'a@b.co', address: 'x', city: 'Harur', state: 'TN', pincode: '636903', invoice_prefix: 'DO', customer_id_prefix: 'DO' };
   const put = (body: unknown) => settingsRoute.PUT(req('PUT', body));
 
+  it('refuses a save with no real settings instead of logging a fake update', async () => {
+    signInAs('admin');
+    state.rows = [[/FROM shop_settings/, [base]]];
+    expect((await put({ not_a_setting: 1 })).status).toBe(400);
+    expect(written(/UPDATE shop_settings|INSERT INTO audit_logs/)).toHaveLength(0);
+  });
+
   it('saves hours and logo once the columns exist', async () => {
     signInAs('admin');
     state.rows = [[/FROM shop_settings/, [{ ...base, opening_hours: null, logo_url: null }]]];

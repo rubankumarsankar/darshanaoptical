@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS products (
   brand               VARCHAR(255)  NOT NULL,
   model               VARCHAR(255),
   category            ENUM('frame','lens','sunglass','accessory','service') NOT NULL,
+  hsn_code            VARCHAR(10),
   color               VARCHAR(100),
   size                VARCHAR(100),
   material            VARCHAR(100),
@@ -134,6 +135,7 @@ CREATE TABLE IF NOT EXISTS invoice_items (
   product_name VARCHAR(255)  NOT NULL,
   product_code VARCHAR(50)   NOT NULL,
   category     ENUM('frame','lens','sunglass','accessory','service') NOT NULL,
+  hsn_code     VARCHAR(10),
   quantity     INT           NOT NULL DEFAULT 1,
   unit_price   DECIMAL(10,2) NOT NULL,
   discount     DECIMAL(10,2) NOT NULL DEFAULT 0,
@@ -196,6 +198,24 @@ CREATE TABLE IF NOT EXISTS purchase_items (
   purchase_price DECIMAL(10,2) NOT NULL,
   total          DECIMAL(10,2) NOT NULL,
   FOREIGN KEY (purchase_id) REFERENCES purchases(id) ON DELETE CASCADE
+);
+
+-- ─── Supplier Payments ───────────────────────────────────────
+-- Money paid to a supplier, at delivery or later. `applied_to` lists the
+-- deliveries (purchase numbers) the payment cleared, oldest first.
+CREATE TABLE IF NOT EXISTS supplier_payments (
+  id            VARCHAR(36)   PRIMARY KEY,
+  supplier_id   VARCHAR(36)   NOT NULL,
+  supplier_name VARCHAR(255)  NOT NULL,
+  amount        DECIMAL(10,2) NOT NULL,
+  method        ENUM('cash','upi','card','bank') NOT NULL,
+  payment_date  DATE          NOT NULL,
+  applied_to    VARCHAR(1000),
+  notes         TEXT,
+  paid_by       VARCHAR(255)  NOT NULL,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_supplier (supplier_id),
+  INDEX idx_date     (payment_date)
 );
 
 -- ─── Expenses ────────────────────────────────────────────────

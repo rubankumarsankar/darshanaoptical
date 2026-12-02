@@ -131,12 +131,22 @@ const productCategoryInput = z.preprocess((value) => {
   return typeof category === 'string' ? aliases[category] ?? category : category;
 }, productCategory);
 
+// HSN for the GST bill: 4 to 8 digits. Empty clears it (the category default is then used).
+const hsnCode = z.preprocess(
+  (v) => {
+    const value = typeof v === 'string' ? v.trim() : v;
+    return value === '' ? null : value;
+  },
+  z.string().regex(/^\d{4,8}$/, 'HSN code must be 4 to 8 digits').nullable().optional(),
+);
+
 export const productCreateSchema = z.object({
   product_code: z.preprocess((v) => v === '' ? undefined : v, z.string().trim().min(1).max(50).optional()),
   name: z.string().trim().min(1).max(255),
   brand: z.string().trim().min(1).max(255),
   model: z.string().trim().max(255).optional().nullable(),
   category: productCategoryInput,
+  hsn_code: hsnCode,
   color: z.string().trim().max(100).optional().nullable(),
   size: z.string().trim().max(100).optional().nullable(),
   material: z.string().trim().max(100).optional().nullable(),
@@ -154,6 +164,7 @@ export const productUpdateSchema = z.object({
   brand: z.string().trim().min(1).max(255).optional(),
   model: z.string().trim().max(255).optional().nullable(),
   category: productCategory.optional(),
+  hsn_code: hsnCode,
   color: z.string().trim().max(100).optional().nullable(),
   size: z.string().trim().max(100).optional().nullable(),
   material: z.string().trim().max(100).optional().nullable(),
@@ -307,7 +318,18 @@ export const purchaseCreateSchema = z.object({
   items: z.array(purchaseItemSchema).min(1, 'at least one item is required'),
   amount_paid: z.coerce.number().min(0).optional(),
   paid: z.coerce.number().min(0).optional(),
+  // How the money paid at delivery was handed over; cash when not given.
+  payment_method: paymentMethod.optional(),
   notes: z.string().optional().nullable(),
+});
+
+// ─── Supplier payments ────────────────────────────────────────────────────────
+
+export const supplierPaymentSchema = z.object({
+  amount: z.coerce.number().positive('amount must be greater than zero').max(99999999.99),
+  method: paymentMethod,
+  payment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'payment_date must be YYYY-MM-DD').optional(),
+  notes: z.string().trim().max(1000).optional().nullable(),
 });
 
 export const expenseCreateSchema = z.object({

@@ -90,9 +90,18 @@ interface Supplier {
 export function Suppliers() {
   const { data, loading, error, refetch } = useAdminFetch<{ suppliers: Supplier[] }>('/api/admin/suppliers');
   const [editing, setEditing] = useState<Supplier | 'new' | null>(null);
+  const [paying, setPaying] = useState<Supplier | null>(null);
   const list = data?.suppliers ?? [];
   return (
     <div className={s.stack} style={{ gap: 12 }}>
+      {paying && (
+        <SupplierPayments
+          key={paying.id}
+          supplier={paying}
+          onClose={() => setPaying(null)}
+          onPaid={() => void refetch()}
+        />
+      )}
       {editing ? (
         <SupplierForm
           key={editing === 'new' ? 'new' : editing.id}
@@ -138,6 +147,18 @@ export function Suppliers() {
                 )}
                 <button type="button" className={`${s.btn} ${s.btnLight}`} style={{ minHeight: 48 }} onClick={() => setEditing(sp)} aria-label={`Change ${sp.name}`}>
                   Change
+                </button>
+                <button
+                  type="button"
+                  className={`${s.btn} ${Number(sp.balance) > 0 ? s.btnDark : s.btnLight}`}
+                  style={{ minHeight: 48 }}
+                  onClick={() => {
+                    setPaying(sp);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  aria-label={Number(sp.balance) > 0 ? `Pay ${sp.name}` : `Payments to ${sp.name}`}
+                >
+                  {Number(sp.balance) > 0 ? 'Pay' : 'Payments'}
                 </button>
               </div>
             </div>
@@ -233,6 +254,148 @@ function SupplierForm({ supplier, onSaved, onCancel }: { supplier?: Supplier; on
         </button>
       </div>
     </form>
+  );
+}
+
+// ─── Paying a supplier ────────────────────────────────────────────────────────
+
+interface SupplierLedger {
+  supplier: { id: string; name: string; balance: number };
+  open_deliveries: { id: string; purchase_number: string; supplier_bill_number: string | null; total: number; paid: number; balance: number; created_at: string }[];
+  payments: { id: string; amount: number; method: string; payment_date: string; applied_to: string | null; notes: string | null; paid_by: string }[];
+  ready: boolean;
+}
+
+const PAY_METHODS = [
+  { id: 'cash', label: 'Cash' },
+  { id: 'upi', label: 'UPI' },
+  { id: 'bank', label: 'Bank' },
+  { id: 'card', label: 'Card' },
+] as const;
+
+function SupplierPayments({ supplier, onClose, onPaid }: { supplier: Supplier; onClose: () => void; onPaid: () => void }) {
+  const { data, loading, error, refetch } = useAdminFetch<SupplierLedger>(`/api/admin/suppliers/${encodeURIComponent(supplier.id)}/payments`);
+  const owed = data?.supplier.balance ?? Number(supplier.balance);
+  const [amount, setAmount] = useState(owed > 0 ? String(owed) : '');
+  const [method, setMethod] = useState<(typeof PAY_METHODS)[number]['id']>('cash');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [saved, setSaved] = useState('');
+
+  const value = Number(amount);
+  const ok = value > 0 && value <= owed + 0.001;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ok) return;
+    setBusy(true);
+    setFormError('');
+    setSaved('');
+    try {
+      const res = await adminPost<{ balance: number }>(`/api/admin/suppliers/${encodeURIComponent(supplier.id)}/payments`, {
+        amount: value,
+        method,
+        notes: note.trim() || null,
+      });
+      setSaved(`${inr(value)} paid to ${supplier.name}. ${res.balance > 0 ? `Still owed: ${inr(res.balance)}.` : 'Nothing owed now.'}`);
+      setAmount(res.balance > 0 ? String(res.balance) : '');
+      setNote('');
+      await refetch();
+      onPaid();
+    } catch (err: any) {
+      setFormError(err.message ?? 'The payment could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className={`${s.card} ${s.up}`} aria-labelledby="pay-title" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className={s.row} style={{ justifyContent: 'space-between', gap: 12 }}>
+        <h2 id="pay-title" className={s.h3} style={{ fontSize: 20 }}>
+          {supplier.name}
+          <span className={s.muted} style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>
+            {owed > 0 ? `You owe ${inr(owed)}` : 'Nothing owed'}
+          </span>
+        </h2>
+        <button type="button" className={`${s.btn} ${s.btnLight}`} onClick={onClose}>
+          Close
+        </button>
+      </div>
+
+      <ErrorNote>{error}</ErrorNote>
+      {data && !data.ready && (
+        <ErrorNote>Supplier payments need a one-time database update first. Ask whoever looks after the system to run: npm run db:migrate:gst-suppliers</ErrorNote>
+      )}
+
+      {data && data.open_deliveries.length > 0 && (
+        <div className={s.stack} style={{ gap: 6 }}>
+          <strong>Unpaid deliveries, oldest first</strong>
+          {data.open_deliveries.map((p) => (
+            <div key={p.id} className={s.row} style={{ justifyContent: 'space-between', gap: 10, padding: '10px 14px', borderRadius: 14, background: 'var(--page)' }}>
+              <span>
+                {p.purchase_number} · {shortDate(p.created_at)}
+                {p.supplier_bill_number ? <span className={s.muted}> · their bill {p.supplier_bill_number}</span> : null}
+              </span>
+              <strong>{inr(p.balance)}</strong>
+            </div>
+          ))}
+          <span className={s.help}>A payment clears the oldest delivery first.</span>
+        </div>
+      )}
+
+      {owed > 0 && data?.ready !== false && (
+        <form onSubmit={submit} className={s.stack} style={{ gap: 12 }}>
+          <label className={s.field}>
+            Amount paid in ₹
+            <input className={s.input} type="number" inputMode="decimal" min={1} max={owed} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          </label>
+          {value > owed + 0.001 && <span className={s.help} style={{ color: 'var(--danger)' }}>That is more than you owe ({inr(owed)}).</span>}
+          <div role="radiogroup" aria-label="Paid by" className={s.row} style={{ gap: 8 }}>
+            {PAY_METHODS.map((m) => (
+              <button key={m.id} type="button" role="radio" aria-checked={method === m.id} className={s.chip} onClick={() => setMethod(m.id)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <label className={s.field}>
+            <span>
+              Note <span className={s.muted} style={{ fontWeight: 500 }}>(optional, e.g. UPI reference)</span>
+            </span>
+            <input className={s.input} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <ErrorNote>{formError}</ErrorNote>
+          <button type="submit" className={`${s.btn} ${s.btnPrimary}`} disabled={!ok || busy} style={{ alignSelf: 'flex-start' }}>
+            {busy ? 'Saving…' : `Save payment${ok ? ` of ${inr(value)}` : ''}`}
+          </button>
+        </form>
+      )}
+      {saved && (
+        <p role="status" style={{ margin: 0, color: 'var(--success-text)', fontWeight: 700 }}>
+          {saved}
+        </p>
+      )}
+
+      <div className={s.stack} style={{ gap: 6 }}>
+        <strong>Payments made</strong>
+        {loading && !data && <span className={s.help}>Loading…</span>}
+        {data && data.payments.length === 0 && <span className={s.help}>No payments recorded yet.</span>}
+        {data?.payments.map((p) => (
+          <div key={p.id} className={s.row} style={{ justifyContent: 'space-between', gap: 10, padding: '10px 14px', borderRadius: 14, background: 'var(--page)', flexWrap: 'nowrap' }}>
+            <span style={{ minWidth: 0 }}>
+              <strong>{shortDate(p.payment_date)}</strong> · {PAY_METHODS.find((m) => m.id === p.method)?.label ?? p.method} · by {p.paid_by}
+              {(p.applied_to || p.notes) && (
+                <span className={s.muted} style={{ display: 'block', fontSize: 14 }}>
+                  {[p.applied_to, p.notes].filter(Boolean).join(' · ')}
+                </span>
+              )}
+            </span>
+            <strong style={{ whiteSpace: 'nowrap' }}>{inr(p.amount)}</strong>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

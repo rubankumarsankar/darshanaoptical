@@ -21,6 +21,11 @@ async function PUTHandler(request: Request) {
 
   const parsed = validate(settingsUpdateSchema, await request.json());
   if (parsed.error) return parsed.error;
+  // Unknown keys are stripped by the schema, so a body with none of the real
+  // fields would rewrite the row unchanged and log a misleading "Updated" entry.
+  if (Object.keys(parsed.data).length === 0) {
+    return NextResponse.json({ error: 'No settings to update.' }, { status: 400 });
+  }
 
   const [existing] = (await query('SELECT * FROM shop_settings WHERE id=1')) as any[];
   if (!existing) return NextResponse.json({ error: 'Settings row not found.' }, { status: 404 });
