@@ -3,7 +3,7 @@ import { query, withDb } from '@/app/lib/db';
 import { requireRole } from '@/app/lib/admin/session';
 import { shopDate, shopDayUtcRange } from '@/app/lib/admin/date';
 import { money } from '@/app/lib/admin/simple';
-import { allocateTaxable, hsnFor, splitGst } from '@/app/lib/admin/gst';
+import { allocateTaxable, hsnFor, hsnName, splitGst } from '@/app/lib/admin/gst';
 import { hasTable } from '@/app/lib/admin/schema-features';
 import { toCsv, type CsvCell } from '@/app/lib/admin/csv';
 
@@ -79,12 +79,12 @@ async function gstHsn(start: string, end: string): Promise<Sheet> {
   }
 
   return {
-    header: ['HSN', 'Items', 'GST %', 'Quantity', 'Taxable value', 'CGST', 'SGST', 'Total tax', 'Value with tax'],
+    header: ['HSN', 'Description', 'Items', 'GST %', 'Quantity', 'Taxable value', 'CGST', 'SGST', 'Total tax', 'Value with tax'],
     rows: [...groups.values()]
       .sort((a, b) => a.hsn.localeCompare(b.hsn) || a.rate - b.rate)
       .map((g) => {
         const gst = splitGst(g.tax, g.rate);
-        return [g.hsn, [...g.kind].sort().join(' / '), g.rate, g.qty, g.taxable, gst.cgst, gst.sgst, g.tax, n(g.taxable + g.tax)];
+        return [g.hsn, hsnName(g.hsn) ?? '', [...g.kind].sort().join(' / '), g.rate, g.qty, g.taxable, gst.cgst, gst.sgst, g.tax, n(g.taxable + g.tax)];
       }),
   };
 }

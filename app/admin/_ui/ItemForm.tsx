@@ -7,7 +7,7 @@ import { adminPost, adminPut } from '@/app/lib/admin/api';
 import s from './simple.module.css';
 import { ErrorNote } from './parts';
 import { brandSuggestions, matchBrand } from '@/app/lib/admin/brands';
-import { DEFAULT_HSN, HSN_PATTERN } from '@/app/lib/admin/gst';
+import { DEFAULT_HSN, HSN_PATTERN, hsnName } from '@/app/lib/admin/gst';
 
 export type ItemCategory = 'frame' | 'lens' | 'sunglass' | 'accessory' | 'service';
 
@@ -315,6 +315,15 @@ export default function ItemForm({ item, initialName = '', noOpeningStock, known
               maxLength={8}
               placeholder={DEFAULT_HSN[category] ? `Usual: ${DEFAULT_HSN[category]}` : 'e.g. 9004'}
             />
+            <span className={s.help} style={{ fontWeight: 500 }}>
+              {v.hsn_code.trim()
+                ? HSN_PATTERN.test(v.hsn_code.trim())
+                  ? hsnName(v.hsn_code) ?? 'Not one of the usual optical codes. Check it with your accountant.'
+                  : 'Should be 4 to 8 digits'
+                : DEFAULT_HSN[category]
+                  ? `Empty uses ${DEFAULT_HSN[category]}: ${hsnName(DEFAULT_HSN[category])}`
+                  : 'No standard code for this kind of item. Ask your accountant.'}
+            </span>
           </label>
           <label className={s.field} style={{ gridColumn: '1 / -1' }}>
             <span>Description {optional}</span>

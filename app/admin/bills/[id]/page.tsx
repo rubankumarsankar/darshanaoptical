@@ -8,7 +8,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAdminFetch } from '@/app/lib/admin/useAdminFetch';
-import { hsnFor, splitGst } from '@/app/lib/admin/gst';
+import { hsnFor, hsnName, splitGst } from '@/app/lib/admin/gst';
 import { adminPost, adminPut } from '@/app/lib/admin/api';
 import AdminLoader from '../../_ui/AdminLoader';
 import { ArrowLeft, Printer, Plus, CheckCircle, X, FileText, ClipboardList, Mail } from 'lucide-react';
@@ -97,8 +97,9 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   const { invoice, items, payments, settings, eyeTest, customerEmail } = data;
   // Bills made before the HSN update fall back to the standard code for the category.
   const lineHsn = items.map((item) => hsnFor(item.hsn_code, item.category));
-  const showHsn = lineHsn.some(Boolean);
   const taxed = Number(invoice.tax_amount) > 0;
+  // HSN only matters on a GST bill; a bill with no GST leaves the column out.
+  const showHsn = taxed && lineHsn.some(Boolean);
   const gst = splitGst(invoice.tax_amount, invoice.tax_rate);
 
   const printDocument = (mode: 'invoice' | 'prescription' | 'jobcard') => {
@@ -175,7 +176,12 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                 <td>{index + 1}</td>
                 <td><strong>{item.product_name}</strong><span>{item.category || 'Optical product'}</span></td>
                 <td>{item.product_code || 'Not listed'}</td>
-                {showHsn && <td>{lineHsn[index] || '—'}</td>}
+                {showHsn && (
+                  <td>
+                    {lineHsn[index] || '—'}
+                    {hsnName(lineHsn[index]) && <span style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>{hsnName(lineHsn[index])}</span>}
+                  </td>
+                )}
                 <td>{item.quantity}</td>
                 <td>{fmt(item.unit_price)}</td>
                 <td>{fmt(item.total)}</td>

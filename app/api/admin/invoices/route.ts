@@ -3,15 +3,15 @@ import { query, withTransaction, withDb } from '@/app/lib/db';
 import { requireSession } from '@/app/lib/admin/session';
 import { discountCap } from '@/app/lib/admin/simple';
 import { validate, invoiceCreateSchema } from '@/app/lib/admin/validation';
-import { nextSequence } from '@/app/lib/admin/sequence';
+import { nextProductCode, nextSequence } from '@/app/lib/admin/sequence';
 import { randomUUID } from 'crypto';
 import { hasColumn } from '@/app/lib/admin/schema-features';
 import { hsnFor } from '@/app/lib/admin/gst';
 
 
 const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
-// Product id and code stored on bill lines that were typed in by hand.
-const MANUAL_ID = 'MANUAL';
+// Brand given to a product created from a typed-in bill line; editable later under Products.
+const MANUAL_BRAND = 'Other';
 
 async function GETHandler(request: Request) {
   const { error } = await requireSession();
@@ -57,19 +57,58 @@ async function POSTHandler(request: Request) {
       const reservedStock = new Map<string, number>();
       for (const item of items) {
         if (item.manual) {
-          // Typed in at the counter, not from the product list: the name and
-          // price are taken as entered and there is no stock to check.
-          const name = item.product_name.trim().slice(0, 255);
+          // Typed in at the counter, not picked from the product list. The bill
+          // keeps the typed price, and the item is saved as a product (with the
+          // next code in its category, e.g. AC-0012) so it is in the list next
+          // time. An active product with the same name and category is reused.
+          const name = item.product_name.trim().replace(/\s+/g, ' ').slice(0, 255);
           if (!name) throw new Error('Each typed-in item needs a name.');
           const unitPrice = money(Number(item.unit_price));
           if (!(unitPrice > 0)) throw new Error(`Enter a price for ${name}.`);
           const gross = money(unitPrice * item.quantity);
           const itemDiscount = money(Number(item.discount ?? 0));
           if (itemDiscount > gross) throw new Error(`Item discount cannot exceed the price of ${name}.`);
-          resolved.push({
-            product: { id: MANUAL_ID, product_code: MANUAL_ID, name, category: item.category, hsn_code: null },
-            manual: true, quantity: item.quantity, unitPrice, gross, itemDiscount, total: money(gross - itemDiscount),
-          });
+          const category = item.category;
+
+          let [product] = await tx.query(
+            `SELECT id, product_code, name, category, selling_price, stock, status${productHsn ? ', hsn_code' : ''}
+               FROM products WHERE LOWER(name) = LOWER(?) AND category = ? AND status = 'active'
+              ORDER BY created_at ASC LIMIT 1 FOR UPDATE`,
+            [name, category]
+          ) as any[];
+          if (!product) {
+            const productId = randomUUID();
+            const code = await nextProductCode(tx, category);
+            const hsn = hsnFor(null, category);
+            await tx.query(
+              `INSERT INTO products (id,product_code,name,brand,category,purchase_price,selling_price,mrp,stock,status${productHsn ? ',hsn_code' : ''})
+               VALUES (?,?,?,?,?,0,?,?,0,'active'${productHsn ? ',?' : ''})`,
+              [productId, code, name, MANUAL_BRAND, category, unitPrice, unitPrice, ...(productHsn ? [hsn] : [])]
+            );
+            await tx.query(
+              'INSERT INTO audit_logs (id,action,entity,entity_id,details,performed_by,performed_by_role) VALUES (?,?,?,?,?,?,?)',
+              [randomUUID(), 'CREATE', 'product', productId, `Added product ${code} ${name} while billing`, session.name, session.role]
+            );
+            product = { id: productId, product_code: code, name, category, selling_price: unitPrice, stock: 0, status: 'active', hsn_code: hsn };
+          }
+
+          // It is being handed over, so it is in the shop: book in any shortfall
+          // as an adjustment, then the sale below takes it out as usual.
+          const alreadyReserved = reservedStock.get(product.id) ?? 0;
+          if (product.category !== 'service') {
+            const shortfall = alreadyReserved + item.quantity - Number(product.stock);
+            if (shortfall > 0) {
+              await tx.query('UPDATE products SET stock = stock + ? WHERE id = ?', [shortfall, product.id]);
+              await tx.query(
+                `INSERT INTO stock_movements (id,product_id,product_name,product_code,type,quantity,reason,created_by)
+                 VALUES (?,?,?,?,'adjustment',?,?,?)`,
+                [randomUUID(), product.id, product.name, product.product_code, shortfall, 'Booked in while billing (typed-in item)', session.name]
+              );
+              product.stock = Number(product.stock) + shortfall;
+            }
+          }
+          reservedStock.set(product.id, alreadyReserved + item.quantity);
+          resolved.push({ product, quantity: item.quantity, unitPrice, gross, itemDiscount, total: money(gross - itemDiscount) });
           continue;
         }
         const [product] = await tx.query(
@@ -135,7 +174,7 @@ async function POSTHandler(request: Request) {
             item.quantity, item.unitPrice, item.itemDiscount, item.total,
             ...(lineHsn ? [hsnFor(item.product.hsn_code, item.product.category)] : [])]
         );
-        if (!item.manual && item.product.category !== 'service') {
+        if (item.product.category !== 'service') {
           await tx.query('UPDATE products SET stock = stock - ? WHERE id = ?', [item.quantity, item.product.id]);
           await tx.query(
             `INSERT INTO stock_movements (id,product_id,product_name,product_code,type,quantity,reason,reference,created_by)

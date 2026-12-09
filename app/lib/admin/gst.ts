@@ -22,6 +22,26 @@ export const DEFAULT_HSN: Record<GstCategory, string | null> = {
   service: null,
 };
 
+/**
+ * Plain names for the codes an optical shop meets, so staff can read what a
+ * code means. Longer codes (e.g. 90013000) are named by their first 4 digits.
+ * 99xx are SAC codes, which GST uses for services in place of HSN.
+ */
+export const HSN_NAMES: Record<string, string> = {
+  '9001': 'Lenses (spectacle and contact)',
+  '9003': 'Spectacle frames',
+  '9004': 'Spectacles, goggles and sunglasses',
+  '4202': 'Cases and pouches',
+  '9987': 'Repair service',
+  '9993': 'Health service (eye test)',
+};
+
+/** What an HSN code means, or null when it is not one of the shop's usual codes. */
+export function hsnName(code: string | null | undefined): string | null {
+  const digits = (code ?? '').trim();
+  return digits.length >= 4 ? HSN_NAMES[digits.slice(0, 4)] ?? null : null;
+}
+
 /** 4 to 8 digits, as on the GST portal. */
 export const HSN_PATTERN = /^\d{4,8}$/;
 

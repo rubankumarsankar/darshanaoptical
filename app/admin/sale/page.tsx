@@ -245,7 +245,8 @@ function SaleWizard() {
         eye_test_id: rx === 'last' ? eyeTestId : null,
         // For list items only the product id and quantity matter: the server
         // looks up the real name, price and category itself. Typed-in items are
-        // sent with manual: true and keep the name and price entered here.
+        // sent with manual: true: the bill keeps the name and price entered here
+        // and the server saves them as a product with its own code.
         items: cart.map((l) =>
           l.manual
             ? { manual: true, product_id: 'MANUAL', product_name: l.name, product_code: 'MANUAL', category: l.category, quantity: l.qty, unit_price: l.price }

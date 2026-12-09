@@ -167,8 +167,8 @@ describe('CSV export', () => {
     ];
     const text = await (await download('type=gst-hsn&from=2026-11-01&to=2026-11-30')).text();
     const lines = text.replace('﻿', '').trim().split('\r\n');
-    expect(lines[1]).toBe('9001,lens,5,2,900,22.5,22.5,45,945');
-    expect(lines[2]).toBe('9003,frame,5,1,1800,45,45,90,1890');
+    expect(lines[1]).toBe('9001,Lenses (spectacle and contact),lens,5,2,900,22.5,22.5,45,945');
+    expect(lines[2]).toBe('9003,Spectacle frames,frame,5,1,1800,45,45,90,1890');
   });
 
   it('rejects an unknown type and bad dates', async () => {
