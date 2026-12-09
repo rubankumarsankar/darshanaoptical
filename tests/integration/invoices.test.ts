@@ -323,3 +323,53 @@ describe('cancelling an invoice', () => {
     expect(state.txLog.some((q) => /stock = stock \+/.test(q.sql))).toBe(false);
   });
 });
+
+describe('typed-in (manual) items', () => {
+  const manual = (over: Record<string, unknown> = {}) => ({
+    manual: true, product_id: 'MANUAL', product_name: 'Lens fitting charge', product_code: 'MANUAL',
+    category: 'accessory', quantity: 2, unit_price: 250, ...over,
+  });
+  const itemInsert = () => state.txLog.find((q) => /INSERT INTO invoice_items/.test(q.sql))!;
+
+  it('keeps the name and price typed in', async () => {
+    const res = await post(sale({ items: [manual()] }));
+    expect(res.status).toBe(201);
+    const params = itemInsert().params;
+    expect(params).toContain('Lens fitting charge');
+    expect(params).toContain('MANUAL');
+    expect(params).toContain(250);
+    expect(params).toContain(500);
+  });
+
+  it('never looks up or changes stock', async () => {
+    await post(sale({ items: [manual({ category: 'frame' })] }));
+    expect(state.txLog.some((q) => /FROM products/.test(q.sql))).toBe(false);
+    expect(state.txLog.some((q) => /UPDATE products|INSERT INTO stock_movements/.test(q.sql))).toBe(false);
+  });
+
+  it('can sit on the same bill as a product from the list', async () => {
+    const res = await post(sale({ items: [sale().items[0], manual()] }));
+    expect(res.status).toBe(201);
+    expect(state.txLog.filter((q) => /INSERT INTO invoice_items/.test(q.sql))).toHaveLength(2);
+  });
+
+  it('rejects a blank name or a zero price', async () => {
+    expect((await post(sale({ items: [manual({ product_name: '   ' })] }))).status).toBe(400);
+    expect((await post(sale({ items: [manual({ unit_price: 0 })] }))).status).toBe(400);
+  });
+
+  it('still respects the discount cap for the role', async () => {
+    signInAs('staff');
+    const res = await post(sale({ items: [manual()], discount_percent: 20 }));
+    expect(res.status).toBe(403);
+  });
+
+  it('does not restock typed-in lines when the bill is cancelled', async () => {
+    state.invoice = {
+      id: 'inv-2', invoice_number: 'DO-2026-00101', status: 'paid', total: '500.00', paid: '0.00',
+      items: [{ product_id: 'MANUAL', product_name: 'Lens fitting charge', product_code: 'MANUAL', category: 'accessory', quantity: 2 }],
+    };
+    expect((await put({ cancel: true })).status).toBe(200);
+    expect(state.txLog.some((q) => /stock = stock \+|INSERT INTO stock_movements/.test(q.sql))).toBe(false);
+  });
+});

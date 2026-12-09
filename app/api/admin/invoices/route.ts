@@ -10,6 +10,8 @@ import { hsnFor } from '@/app/lib/admin/gst';
 
 
 const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+// Product id and code stored on bill lines that were typed in by hand.
+const MANUAL_ID = 'MANUAL';
 
 async function GETHandler(request: Request) {
   const { error } = await requireSession();
@@ -54,6 +56,22 @@ async function POSTHandler(request: Request) {
       const resolved: any[] = [];
       const reservedStock = new Map<string, number>();
       for (const item of items) {
+        if (item.manual) {
+          // Typed in at the counter, not from the product list: the name and
+          // price are taken as entered and there is no stock to check.
+          const name = item.product_name.trim().slice(0, 255);
+          if (!name) throw new Error('Each typed-in item needs a name.');
+          const unitPrice = money(Number(item.unit_price));
+          if (!(unitPrice > 0)) throw new Error(`Enter a price for ${name}.`);
+          const gross = money(unitPrice * item.quantity);
+          const itemDiscount = money(Number(item.discount ?? 0));
+          if (itemDiscount > gross) throw new Error(`Item discount cannot exceed the price of ${name}.`);
+          resolved.push({
+            product: { id: MANUAL_ID, product_code: MANUAL_ID, name, category: item.category, hsn_code: null },
+            manual: true, quantity: item.quantity, unitPrice, gross, itemDiscount, total: money(gross - itemDiscount),
+          });
+          continue;
+        }
         const [product] = await tx.query(
           `SELECT id, product_code, name, category, selling_price, stock, status${productHsn ? ', hsn_code' : ''} FROM products WHERE id=? FOR UPDATE`,
           [item.product_id]
@@ -117,7 +135,7 @@ async function POSTHandler(request: Request) {
             item.quantity, item.unitPrice, item.itemDiscount, item.total,
             ...(lineHsn ? [hsnFor(item.product.hsn_code, item.product.category)] : [])]
         );
-        if (item.product.category !== 'service') {
+        if (!item.manual && item.product.category !== 'service') {
           await tx.query('UPDATE products SET stock = stock - ? WHERE id = ?', [item.quantity, item.product.id]);
           await tx.query(
             `INSERT INTO stock_movements (id,product_id,product_name,product_code,type,quantity,reason,reference,created_by)

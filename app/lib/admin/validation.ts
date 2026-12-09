@@ -263,6 +263,9 @@ export const invoiceItemSchema = z.object({
   quantity: z.coerce.number().int('quantity must be a whole number').positive('quantity must be positive').max(10000),
   unit_price: z.coerce.number().nonnegative(),
   discount: z.coerce.number().nonnegative().optional(),
+  // A typed-in line that is not in the product list: its name and price are
+  // taken as entered and no stock is touched.
+  manual: z.boolean().optional(),
 });
 
 export const invoiceCreateSchema = z.object({

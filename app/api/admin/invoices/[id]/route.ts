@@ -167,7 +167,8 @@ async function PUTHandler(request: Request, { params }: { params: Promise<{ id: 
         // Restore stock
         const items = await tx.query('SELECT * FROM invoice_items WHERE invoice_id = ?', [internalId]) as any[];
         for (const item of items) {
-          if (item.category !== 'service') {
+          // Typed-in lines (product_id 'MANUAL') never took stock, so none goes back.
+          if (item.category !== 'service' && item.product_id !== 'MANUAL') {
             await tx.query('UPDATE products SET stock = stock + ? WHERE id = ?', [item.quantity, item.product_id]);
             await tx.query(
               `INSERT INTO stock_movements (id,product_id,product_name,product_code,type,quantity,reason,reference,created_by)

@@ -62,6 +62,8 @@ interface CartLine {
   price: number;
   qty: number;
   stock: number;
+  /** Typed in by hand rather than picked from the product list. */
+  manual?: boolean;
 }
 
 type Rx = 'last' | 'new' | 'none';
@@ -208,6 +210,13 @@ function SaleWizard() {
     });
   };
 
+  const addManual = (name: string, price: number, category: Product['category']) => {
+    setCart((prev) => [
+      ...prev,
+      { product_id: `manual-${Date.now()}-${prev.length}`, name, code: 'MANUAL', category, price, qty: 1, stock: 99, manual: true },
+    ]);
+  };
+
   const valid = saleStepValid(step, {
     customerId: customer?.id ?? null,
     rx,
@@ -234,9 +243,14 @@ function SaleWizard() {
         customer_name: customer.name,
         customer_phone: customer.phone,
         eye_test_id: rx === 'last' ? eyeTestId : null,
-        // Only the product id and quantity matter: the server looks up the real
-        // name, price and category itself.
-        items: cart.map((l) => ({ product_id: l.product_id, product_name: l.name, product_code: l.code, category: l.category, quantity: l.qty, unit_price: l.price })),
+        // For list items only the product id and quantity matter: the server
+        // looks up the real name, price and category itself. Typed-in items are
+        // sent with manual: true and keep the name and price entered here.
+        items: cart.map((l) =>
+          l.manual
+            ? { manual: true, product_id: 'MANUAL', product_name: l.name, product_code: 'MANUAL', category: l.category, quantity: l.qty, unit_price: l.price }
+            : { product_id: l.product_id, product_name: l.name, product_code: l.code, category: l.category, quantity: l.qty, unit_price: l.price },
+        ),
         discount_percent: discount,
         payment_method: paid > 0 ? method : undefined,
         amount_paid: paid,
@@ -368,6 +382,7 @@ function SaleWizard() {
             products={productData?.products ?? []}
             cart={cart}
             onAdd={addProduct}
+            onAddManual={addManual}
             onRemove={(id) => setCart((prev) => prev.filter((l) => l.product_id !== id))}
             onQty={(id, qty) => setCart((prev) => prev.map((l) => (l.product_id === id ? { ...l, qty } : l)))}
             discount={discount}
@@ -516,6 +531,7 @@ interface ItemsStepProps {
   products: Product[];
   cart: CartLine[];
   onAdd: (p: Product) => void;
+  onAddManual: (name: string, price: number, category: Product['category']) => void;
   onRemove: (productId: string) => void;
   onQty: (productId: string, qty: number) => void;
   discount: number;
@@ -525,9 +541,22 @@ interface ItemsStepProps {
   taxRate: number;
 }
 
-function ItemsStep({ products, cart, onAdd, onRemove, onQty, discount, onDiscount, cap, totals, taxRate }: ItemsStepProps) {
+function ItemsStep({ products, cart, onAdd, onAddManual, onRemove, onQty, discount, onDiscount, cap, totals, taxRate }: ItemsStepProps) {
   const [shelf, setShelf] = useState<(typeof SHELVES)[number]['id']>('all');
   const [q, setQ] = useState('');
+  const [typing, setTyping] = useState(false);
+  const [manualName, setManualName] = useState('');
+  const [manualPrice, setManualPrice] = useState('');
+  const [manualCategory, setManualCategory] = useState<Product['category']>('accessory');
+  const manualPriceValue = Number(manualPrice);
+  const manualOk = manualName.trim().length > 0 && manualPriceValue > 0;
+
+  const addTyped = () => {
+    if (!manualOk) return;
+    onAddManual(manualName.trim().slice(0, 255), Math.round(manualPriceValue * 100) / 100, manualCategory);
+    setManualName('');
+    setManualPrice('');
+  };
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -582,6 +611,50 @@ function ItemsStep({ products, cart, onAdd, onRemove, onQty, discount, onDiscoun
           })}
           {shown.length === 0 && <p className={s.help}>Nothing matches. Try another word or shelf.</p>}
         </div>
+        {typing ? (
+          <form
+            className={s.stack}
+            style={{ gap: 12, padding: 16, borderRadius: 20, background: 'var(--page)' }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              addTyped();
+            }}
+          >
+            <strong style={{ fontSize: 16 }}>Type in an item that is not in the list</strong>
+            <label className={s.field}>
+              Item name
+              <input className={s.input} value={manualName} maxLength={255} onChange={(e) => setManualName(e.target.value)} placeholder="e.g. Lens fitting charge" autoFocus />
+            </label>
+            <div className={s.row} style={{ gap: 12, alignItems: 'flex-end' }}>
+              <label className={s.field} style={{ flex: '1 1 140px' }}>
+                Price in ₹
+                <input className={s.input} type="number" inputMode="decimal" min={0.01} step="0.01" value={manualPrice} onChange={(e) => setManualPrice(e.target.value)} />
+              </label>
+              <label className={s.field} style={{ flex: '1 1 160px' }}>
+                Type
+                <select className={s.input} value={manualCategory} onChange={(e) => setManualCategory(e.target.value as Product['category'])}>
+                  {(Object.keys(CATEGORY_LABEL) as Product['category'][]).map((c) => (
+                    <option key={c} value={c}>
+                      {CATEGORY_LABEL[c]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className={s.row} style={{ gap: 10 }}>
+              <button type="submit" className={`${s.btn} ${s.btnDark}`} disabled={!manualOk}>
+                Add to bill
+              </button>
+              <button type="button" className={`${s.btn} ${s.btnSoft}`} onClick={() => setTyping(false)}>
+                Close
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button type="button" className={`${s.btn} ${s.btnDashed}`} style={{ alignSelf: 'flex-start' }} onClick={() => setTyping(true)}>
+            + Type in an item
+          </button>
+        )}
       </div>
 
       <aside aria-label="Bill so far" className={s.stack} style={{ flex: '2 1 280px', gap: 10, borderRadius: 24, background: 'var(--page)', padding: 20 }}>
