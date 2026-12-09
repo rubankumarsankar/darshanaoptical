@@ -8,7 +8,8 @@ import { useAdminFetch } from '@/app/lib/admin/useAdminFetch';
 import { adminPost, adminPut } from '@/app/lib/admin/api';
 import { auditSentence, canSeeMoney, initials, isAdmin, roleLabel, shortDate } from '@/app/lib/admin/simple';
 import s from '../_ui/simple.module.css';
-import { EmptyState, ErrorNote, PageHead, Stepper } from '../_ui/parts';
+import { EmptyState, ErrorNote, PageHead, Pager, Stepper } from '../_ui/parts';
+import type { PageInfo } from '@/app/lib/admin/paging';
 
 type Tab = 'shop' | 'staff' | 'bills' | 'email' | 'activity';
 const LABELS: Record<Tab, string> = { shop: 'Shop details', staff: 'Staff', bills: 'Bills & tax', email: 'Email alerts', activity: 'Activity' };
@@ -627,8 +628,10 @@ function EmailAlerts() {
 // ─── Activity ─────────────────────────────────────────────────────────────────
 
 function Activity() {
-  const { data, loading, error } = useAdminFetch<{ logs: { id: string; performed_by: string; details: string; created_at: string }[] }>('/api/admin/audit');
-  const [shown, setShown] = useState(40);
+  const [page, setPage] = useState(1);
+  const { data, loading, error } = useAdminFetch<{ logs: { id: string; performed_by: string; details: string; created_at: string }[] } & PageInfo>('/api/admin/audit', {
+    params: { page: String(page), per: '40' },
+  });
   const logs = data?.logs ?? [];
   return (
     <section className={s.card} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -636,7 +639,7 @@ function Activity() {
       {loading && !data && <span className={s.help}>Loading…</span>}
       {data && logs.length === 0 && <span className={s.help}>Nothing has happened yet.</span>}
       <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-        {logs.slice(0, shown).map((l) => (
+        {logs.map((l) => (
           <li key={l.id} className={s.row} style={{ gap: 12, justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--line)', flexWrap: 'nowrap' }}>
             <span style={{ fontSize: 16 }}>{auditSentence(l)}</span>
             <span className={s.muted} style={{ fontSize: 14, whiteSpace: 'nowrap' }}>
@@ -645,11 +648,7 @@ function Activity() {
           </li>
         ))}
       </ol>
-      {logs.length > shown && (
-        <button type="button" className={`${s.btn} ${s.btnSoft}`} style={{ alignSelf: 'flex-start', marginTop: 10 }} onClick={() => setShown(shown + 40)}>
-          Show more
-        </button>
-      )}
+      <Pager info={data} onPage={setPage} busy={loading} />
     </section>
   );
 }

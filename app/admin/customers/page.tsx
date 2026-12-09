@@ -9,7 +9,8 @@ import { adminDelete, adminPut } from '@/app/lib/admin/api';
 import { useAdminFetch } from '@/app/lib/admin/useAdminFetch';
 import { initials, inr, isAdmin, shortDate, telLink, waLink } from '@/app/lib/admin/simple';
 import s from '../_ui/simple.module.css';
-import { EmptyState, ErrorNote, PageHead, StatusTag } from '../_ui/parts';
+import { EmptyState, ErrorNote, PageHead, Pager, StatusTag } from '../_ui/parts';
+import type { PageInfo } from '@/app/lib/admin/paging';
 import NewCustomerForm from '../_ui/NewCustomerForm';
 
 interface Row {
@@ -46,12 +47,18 @@ function Customers() {
   const [adding, setAdding] = useState(false);
   const detailRef = useRef<HTMLElement>(null);
 
+  // A new search starts again from the first page.
+  const [page, setPage] = useState(1);
+
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(q.trim()), 250);
+    const t = setTimeout(() => {
+      setDebounced(q.trim());
+      setPage(1);
+    }, 250);
     return () => clearTimeout(t);
   }, [q]);
 
-  const { data, loading, error, refetch } = useAdminFetch<{ customers: Row[] }>('/api/admin/simple/customers', { params: { q: debounced } });
+  const { data, loading, error, refetch } = useAdminFetch<{ customers: Row[] } & PageInfo>('/api/admin/simple/customers', { params: { q: debounced, page: String(page) } });
   const list = data?.customers ?? [];
 
   const open = (id: string) => {
@@ -121,6 +128,9 @@ function Customers() {
               </button>
             </li>
           ))}
+          <li>
+            <Pager info={data} onPage={setPage} busy={loading} />
+          </li>
         </ul>
 
         <section ref={detailRef} aria-label="Customer details" style={{ flex: '7 1 560px', minWidth: 0, scrollMarginTop: 16 }}>

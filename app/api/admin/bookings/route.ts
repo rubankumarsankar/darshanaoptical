@@ -4,6 +4,7 @@ import { requireSession } from '@/app/lib/admin/session';
 import { z } from 'zod';
 import { validate } from '@/app/lib/admin/validation';
 import { randomUUID } from 'crypto';
+import { limitSql, pageInfo, readPage } from '@/app/lib/admin/paging';
 
 // GET /api/admin/bookings
 //
@@ -16,6 +17,30 @@ async function GETHandler(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const status = searchParams.get('status') ?? 'all';
+
+  // Paged: ?page=N&list=appointments|inquiries returns one list a page at a
+  // time, with its total, so the oldest bookings and messages can be reached.
+  const paging = readPage(searchParams);
+  if (paging) {
+    if (searchParams.get('list') === 'inquiries') {
+      // Closed messages are left out unless asked for.
+      const where = searchParams.get('closed') === '1' ? '' : " WHERE status <> 'closed'";
+      const [rows, [count], [fresh]] = await Promise.all([
+        query(`SELECT * FROM inquiries${where} ORDER BY created_at DESC, id DESC${limitSql(paging)}`),
+        query(`SELECT COUNT(*) AS total FROM inquiries${where}`) as Promise<any[]>,
+        query("SELECT COUNT(*) AS total FROM inquiries WHERE status = 'new'") as Promise<any[]>,
+      ]);
+      return NextResponse.json({ inquiries: rows, new_count: Number(fresh?.total ?? 0), ...pageInfo(paging, Number(count?.total ?? 0)) });
+    }
+    const valid = ['pending', 'confirmed', 'completed', 'cancelled'].includes(status);
+    const where = valid ? ' WHERE status = ?' : '';
+    const params = valid ? [status] : [];
+    const [rows, [count]] = await Promise.all([
+      query(`SELECT * FROM appointments${where} ORDER BY created_at DESC, id DESC${limitSql(paging)}`, params),
+      query(`SELECT COUNT(*) AS total FROM appointments${where}`, params) as Promise<any[]>,
+    ]);
+    return NextResponse.json({ appointments: rows, ...pageInfo(paging, Number(count?.total ?? 0)) });
+  }
 
   let apptSql = 'SELECT * FROM appointments WHERE 1=1';
   const apptParams: any[] = [];

@@ -102,7 +102,7 @@ beforeEach(() => {
 /** Every new endpoint with the roles allowed to reach it. */
 const MATRIX: { name: string; allowed: Role[]; call: () => Promise<Response> }[] = [
   { name: 'GET /simple/home', allowed: ROLES, call: () => home.GET() },
-  { name: 'GET /simple/orders', allowed: ROLES, call: () => ordersRoute.GET() },
+  { name: 'GET /simple/orders', allowed: ROLES, call: () => ordersRoute.GET(req('GET')) },
   { name: 'POST /simple/orders', allowed: ROLES, call: () => ordersRoute.POST(req('POST', {})) },
   { name: 'GET /simple/dues', allowed: ROLES, call: () => dues.GET(req('GET')) },
   { name: 'POST /simple/payments', allowed: ROLES, call: () => payments.POST(req('POST', {})) },
@@ -341,7 +341,7 @@ describe('/api/admin/simple/orders', () => {
       ]],
       [/order_status = 'delivered'/, []],
     ];
-    const body = await (await ordersRoute.GET()).json();
+    const body = await (await ordersRoute.GET(req('GET'))).json();
     expect(body.orders[0]).toMatchObject({ id: 'a', status: 'ready', told: true, item: 'High-index', expected_date: '2026-11-25' });
   });
 

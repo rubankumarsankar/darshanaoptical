@@ -7,6 +7,7 @@ import { nextProductCode, nextSequence } from '@/app/lib/admin/sequence';
 import { randomUUID } from 'crypto';
 import { hasColumn } from '@/app/lib/admin/schema-features';
 import { hsnFor } from '@/app/lib/admin/gst';
+import { limitSql, pageInfo, readPage } from '@/app/lib/admin/paging';
 
 
 const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -30,6 +31,39 @@ async function GETHandler(request: Request) {
     sql += ' AND (invoice_number LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?)';
     const like = `%${q}%`;
     params.push(like, like, like);
+  }
+  // The Bills screen's "Owing / Paid / Cancelled" chips.
+  const show = searchParams.get('show');
+  if (show === 'owing') sql += " AND status <> 'cancelled' AND balance > 0";
+  else if (show === 'paid') sql += " AND status = 'paid'";
+  else if (show === 'cancelled') sql += " AND status = 'cancelled'";
+
+  // Paged (?page=N): one page of bills, plus totals over every matching bill
+  // (cancelled ones left out), so the figures don't depend on the page shown.
+  const paging = readPage(searchParams);
+  if (paging) {
+    const where = sql.slice('SELECT * FROM invoices'.length);
+    const [rows, [count], [sums]] = await Promise.all([
+      query(`${sql} ORDER BY created_at DESC, invoice_number DESC${limitSql(paging)}`, params),
+      query(`SELECT COUNT(*) AS total FROM invoices${where}`, params) as Promise<any[]>,
+      query(
+        `SELECT COUNT(*) AS bills, COALESCE(SUM(total),0) AS total, COALESCE(SUM(paid),0) AS paid,
+                COALESCE(SUM(balance),0) AS balance, COALESCE(SUM(balance > 0),0) AS owing
+           FROM invoices${where} AND status <> 'cancelled'`,
+        params,
+      ) as Promise<any[]>,
+    ]);
+    return NextResponse.json({
+      invoices: rows,
+      summary: {
+        bills: Number(sums?.bills ?? 0),
+        total: money(Number(sums?.total ?? 0)),
+        paid: money(Number(sums?.paid ?? 0)),
+        balance: money(Number(sums?.balance ?? 0)),
+        owing: Number(sums?.owing ?? 0),
+      },
+      ...pageInfo(paging, Number(count?.total ?? 0)),
+    });
   }
   sql += ' ORDER BY created_at DESC LIMIT 500';
   return NextResponse.json({ invoices: await query(sql, params) });

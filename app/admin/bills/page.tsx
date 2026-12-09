@@ -9,7 +9,16 @@ import { useAdminFetch } from '@/app/lib/admin/useAdminFetch';
 import { adminPost, adminPut } from '@/app/lib/admin/api';
 import { canSeeMoney, inr, periodRange, shopDay, shortDate, waLink, type Period } from '@/app/lib/admin/simple';
 import s from '../_ui/simple.module.css';
-import { EmptyState, ErrorNote, MoneyStat, PageHead, StatusTag } from '../_ui/parts';
+import { EmptyState, ErrorNote, MoneyStat, PageHead, Pager, StatusTag } from '../_ui/parts';
+import type { PageInfo } from '@/app/lib/admin/paging';
+
+interface BillSummary {
+  bills: number;
+  total: number;
+  paid: number;
+  balance: number;
+  owing: number;
+}
 
 interface Bill {
   id: string;
@@ -75,25 +84,24 @@ function Bills() {
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [cancelling, setCancelling] = useState<Bill | null>(null);
   const [busy, setBusy] = useState(false);
+  // A new search or filter starts again from the newest bills (page 1).
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(q.trim()), 250);
+    const t = setTimeout(() => {
+      setDebounced(q.trim());
+      setPage(1);
+    }, 250);
     return () => clearTimeout(t);
   }, [q]);
 
   const range = when === 'any' ? null : periodRange(when, shopDay());
-  const { data, loading, error, refetch } = useAdminFetch<{ invoices: Bill[] }>('/api/admin/invoices', {
-    params: { q: debounced, ...(range ? { from: range.from, to: range.to } : {}) },
+  const { data, loading, error, refetch } = useAdminFetch<{ invoices: Bill[]; summary: BillSummary } & PageInfo>('/api/admin/invoices', {
+    params: { q: debounced, show, page: String(page), ...(range ? { from: range.from, to: range.to } : {}) },
   });
-  const bills = (data?.invoices ?? [])
-    .filter((b) =>
-      show === 'all' ? true : show === 'owing' ? b.status !== 'cancelled' && Number(b.balance) > 0 : show === 'paid' ? b.status === 'paid' : b.status === 'cancelled',
-    )
-    .slice(0, 80);
-  // Totals for what's on screen; cancelled bills don't count as money.
-  const activeBills = bills.filter((b) => b.status !== 'cancelled');
-  const sum = (k: 'total' | 'paid' | 'balance') => activeBills.reduce((n, b) => n + Number(b[k] || 0), 0);
-  const owingCount = activeBills.filter((b) => Number(b.balance) > 0).length;
+  const bills = data?.invoices ?? [];
+  // Totals over every matching bill, not just this page; cancelled bills don't count as money.
+  const summary = data?.summary;
 
   const email = async (b: Bill) => {
     setEmailing(b.id);
@@ -142,14 +150,14 @@ function Bills() {
       <div className={s.row} style={{ gap: 18 }}>
         <div role="tablist" aria-label="Which bills" className={s.row} style={{ gap: 8 }}>
           {SHOW.map((x) => (
-            <button key={x.id} type="button" role="tab" aria-selected={show === x.id} className={s.chip} onClick={() => setShow(x.id)}>
+            <button key={x.id} type="button" role="tab" aria-selected={show === x.id} className={s.chip} onClick={() => { setShow(x.id); setPage(1); }}>
               {x.label}
             </button>
           ))}
         </div>
         <div role="tablist" aria-label="When" className={s.row} style={{ gap: 8 }}>
           {WHEN.map((x) => (
-            <button key={x.id} type="button" role="tab" aria-selected={when === x.id} className={s.chip} onClick={() => setWhen(x.id)}>
+            <button key={x.id} type="button" role="tab" aria-selected={when === x.id} className={s.chip} onClick={() => { setWhen(x.id); setPage(1); }}>
               {x.label}
             </button>
           ))}
@@ -176,12 +184,12 @@ function Bills() {
         </div>
       )}
 
-      {canCancel && data && activeBills.length > 0 && (
+      {canCancel && summary && summary.bills > 0 && (
         <div className={s.grid} style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))' }}>
-          <MoneyStat label="Bills" value={String(activeBills.length)} note={when === 'any' ? 'Shown below' : WHEN.find((w) => w.id === when)?.label} />
-          <MoneyStat label="Billed" value={inr(sum('total'))} />
-          <MoneyStat label="Collected" value={inr(sum('paid'))} />
-          <MoneyStat label="Still to collect" value={inr(sum('balance'))} note={owingCount ? `${owingCount} bill${owingCount === 1 ? '' : 's'}` : 'All paid'} warm={sum('balance') > 0} />
+          <MoneyStat label="Bills" value={String(summary.bills)} note={when === 'any' ? 'All matching bills' : WHEN.find((w) => w.id === when)?.label} />
+          <MoneyStat label="Billed" value={inr(summary.total)} />
+          <MoneyStat label="Collected" value={inr(summary.paid)} />
+          <MoneyStat label="Still to collect" value={inr(summary.balance)} note={summary.owing ? `${summary.owing} bill${summary.owing === 1 ? '' : 's'}` : 'All paid'} warm={summary.balance > 0} />
         </div>
       )}
 
@@ -252,6 +260,7 @@ function Bills() {
           );
         })}
       </div>
+      <Pager info={data} onPage={setPage} busy={loading} />
     </>
   );
 }

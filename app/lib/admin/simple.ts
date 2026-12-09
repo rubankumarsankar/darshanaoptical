@@ -31,7 +31,7 @@ export function roleLabel(role: Role | null | undefined): string {
 }
 
 export interface NavEntry {
-  id: 'home' | 'sale' | 'bills' | 'bookings' | 'customers' | 'orders' | 'products' | 'stock' | 'money';
+  id: 'home' | 'sale' | 'eye-test' | 'bills' | 'take-payment' | 'bookings' | 'customers' | 'orders' | 'products' | 'stock' | 'money' | 'report';
   label: string;
   href: string;
 }
@@ -39,18 +39,21 @@ export interface NavEntry {
 const NAV: readonly NavEntry[] = [
   { id: 'home', label: 'Home', href: '/admin' },
   { id: 'sale', label: 'New sale', href: '/admin/sale' },
+  { id: 'eye-test', label: 'Eye test', href: '/admin/eye-test' },
   { id: 'bills', label: 'Bills', href: '/admin/bills' },
+  { id: 'take-payment', label: 'Take payment', href: '/admin/take-payment' },
   { id: 'bookings', label: 'Bookings', href: '/admin/bookings' },
   { id: 'customers', label: 'Customers', href: '/admin/customers' },
   { id: 'orders', label: 'Orders', href: '/admin/orders' },
   { id: 'products', label: 'Products', href: '/admin/products' },
   { id: 'stock', label: 'Stock', href: '/admin/stock' },
   { id: 'money', label: 'Money', href: '/admin/money' },
+  { id: 'report', label: 'Report', href: '/admin/report' },
 ];
 
-/** Left-menu items the role may see. Staff lose Money. */
+/** Left-menu items the role may see. Staff lose Money and Report. */
 export function navFor(role: Role | null | undefined): NavEntry[] {
-  return NAV.filter((item) => item.id !== 'money' || canSeeMoney(role));
+  return NAV.filter((item) => (item.id !== 'money' && item.id !== 'report') || canSeeMoney(role));
 }
 
 /** Phone tab bar: Home · Sale · Orders · Money (Customers for staff). */
@@ -63,12 +66,7 @@ export function tabsFor(role: Role | null | undefined): NavEntry[] {
 export function activeNav(pathname: string): NavEntry['id'] | 'settings' | null {
   if (pathname === '/admin') return 'home';
   if (pathname.startsWith('/admin/settings')) return 'settings';
-  if (pathname.startsWith('/admin/eye-test')) return 'customers';
-  // Take payment is open to every role, so it highlights Orders (where hand-over
-  // sends people to pay) rather than Money, which staff can't see.
-  if (pathname.startsWith('/admin/take-payment')) return 'orders';
   if (pathname.startsWith('/admin/new-stock')) return 'stock';
-  if (pathname.startsWith('/admin/report')) return 'money';
   const hit = NAV.find((n) => n.id !== 'home' && pathname.startsWith(n.href));
   return hit?.id ?? null;
 }

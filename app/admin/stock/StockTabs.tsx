@@ -3,9 +3,10 @@
 import { useState, type FormEvent } from 'react';
 import { useAdminFetch } from '@/app/lib/admin/useAdminFetch';
 import { adminPost, adminPut } from '@/app/lib/admin/api';
-import { inr, shortDate, telLink, waLink } from '@/app/lib/admin/simple';
+import { inr, monthName, recentMonths, shopDay, shortDate, telLink, waLink } from '@/app/lib/admin/simple';
 import s from '../_ui/simple.module.css';
-import { EmptyState, ErrorNote, StatusTag } from '../_ui/parts';
+import { EmptyState, ErrorNote, Pager, StatusTag } from '../_ui/parts';
+import type { PageInfo } from '@/app/lib/admin/paging';
 
 // ─── Deliveries (purchase history) ────────────────────────────────────────────
 
@@ -24,7 +25,8 @@ interface Purchase {
 }
 
 export function Deliveries() {
-  const { data, loading, error } = useAdminFetch<{ purchases: Purchase[] }>('/api/admin/purchases');
+  const [page, setPage] = useState(1);
+  const { data, loading, error } = useAdminFetch<{ purchases: Purchase[] } & PageInfo>('/api/admin/purchases', { params: { page: String(page) } });
   const [open, setOpen] = useState<string | null>(null);
   const list = data?.purchases ?? [];
   return (
@@ -69,6 +71,7 @@ export function Deliveries() {
           </div>
         );
       })}
+      <Pager info={data} onPage={setPage} busy={loading} />
     </div>
   );
 }
@@ -420,14 +423,33 @@ const MOVE_WORDS: Record<Movement['type'], string> = {
 };
 
 export function History() {
-  const { data, loading, error } = useAdminFetch<{ movements: Movement[] }>('/api/admin/inventory');
+  const thisMonth = shopDay().slice(0, 7);
+  const [month, setMonth] = useState(thisMonth);
+  const [page, setPage] = useState(1);
+  const { data, loading, error } = useAdminFetch<{ movements: Movement[] } & PageInfo>('/api/admin/inventory', { params: { moves: '1', month, page: String(page) } });
   const list = data?.movements ?? [];
   return (
     <section className={s.card} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <p className={s.help}>Every change to stock this month, newest first.</p>
+      <p className={s.help}>Every change to stock in the month you pick, newest first.</p>
+      <div role="group" aria-label="Month" className={s.row} style={{ gap: 8, marginBottom: 8 }}>
+        {recentMonths(thisMonth, 12).map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={month === m}
+            className={s.chip}
+            onClick={() => {
+              setMonth(m);
+              setPage(1);
+            }}
+          >
+            {monthName(m, m.slice(0, 4) !== thisMonth.slice(0, 4))}
+          </button>
+        ))}
+      </div>
       <ErrorNote>{error}</ErrorNote>
       {loading && !data && <span className={s.help}>Loading…</span>}
-      {data && list.length === 0 && <span className={s.help}>Nothing has moved this month.</span>}
+      {data && list.length === 0 && <span className={s.help}>Nothing moved in {monthName(month, true)}.</span>}
       <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
         {list.map((m) => (
           <li key={m.id} className={s.row} style={{ gap: 12, justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--line)', flexWrap: 'nowrap' }}>
@@ -451,6 +473,7 @@ export function History() {
           </li>
         ))}
       </ol>
+      <Pager info={data} onPage={setPage} busy={loading} />
     </section>
   );
 }

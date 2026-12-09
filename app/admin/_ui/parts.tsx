@@ -156,6 +156,34 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   );
 }
 
+// ─── Pager ────────────────────────────────────────────────────────────────────
+
+/** "Showing 26–50 of 312" with Previous / Next, under a paged list. Hidden when everything fits on one page. */
+export function Pager({ info, onPage, busy }: { info: { page: number; per: number; total: number; pages: number } | null | undefined; onPage: (page: number) => void; busy?: boolean }) {
+  if (!info || info.pages <= 1) return null;
+  const from = (info.page - 1) * info.per + 1;
+  const to = Math.min(info.total, info.page * info.per);
+  const go = (page: number) => {
+    onPage(page);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  return (
+    <nav aria-label="Pages" className={s.row} style={{ gap: 10, justifyContent: 'space-between', paddingTop: 8 }}>
+      <span className={s.muted} style={{ fontSize: 15 }} aria-live="polite">
+        Showing {from}–{to} of {info.total} · Page {info.page} of {info.pages}
+      </span>
+      <span className={s.row} style={{ gap: 8 }}>
+        <button type="button" className={`${s.btn} ${s.btnLight}`} disabled={busy || info.page <= 1} onClick={() => go(info.page - 1)}>
+          ‹ Previous
+        </button>
+        <button type="button" className={`${s.btn} ${s.btnLight}`} disabled={busy || info.page >= info.pages} onClick={() => go(info.page + 1)}>
+          Next ›
+        </button>
+      </span>
+    </nav>
+  );
+}
+
 // ─── DoneScreen ───────────────────────────────────────────────────────────────
 
 export function DoneScreen({ title, detail, children }: { title: string; detail?: ReactNode; children?: ReactNode }) {

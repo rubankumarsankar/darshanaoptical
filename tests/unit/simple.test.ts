@@ -34,7 +34,8 @@ describe('simple admin role visibility', () => {
   });
 
   it('hides the Money menu item from staff', () => {
-    expect(navFor('staff').map((n) => n.id)).toEqual(['home', 'sale', 'bills', 'bookings', 'customers', 'orders', 'products', 'stock']);
+    expect(navFor('staff').map((n) => n.id)).toEqual(['home', 'sale', 'eye-test', 'bills', 'take-payment', 'bookings', 'customers', 'orders', 'products', 'stock']);
+    expect(navFor('manager').map((n) => n.id)).toContain('report');
     expect(navFor('manager').map((n) => n.id)).toContain('money');
     expect(navFor('admin').map((n) => n.id)).toContain('money');
   });
@@ -60,11 +61,12 @@ describe('simple admin role visibility', () => {
     expect(activeNav('/admin/orders')).toBe('orders');
     expect(activeNav('/admin/settings/staff')).toBe('settings');
     expect(activeNav('/admin/new-stock')).toBe('stock');
-    expect(activeNav('/admin/report')).toBe('money');
+    expect(activeNav('/admin/report')).toBe('report');
+    expect(activeNav('/admin/eye-test')).toBe('eye-test');
     expect(activeNav('/admin/bills')).toBe('bills');
     expect(activeNav('/admin/products')).toBe('products');
-    // Payment is open to staff, so it must not light up the Money item.
-    expect(activeNav('/admin/take-payment')).toBe('orders');
+    // Take payment has its own item, open to every role.
+    expect(activeNav('/admin/take-payment')).toBe('take-payment');
   });
 });
 

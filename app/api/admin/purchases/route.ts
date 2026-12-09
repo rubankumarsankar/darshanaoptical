@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { money } from '@/app/lib/admin/simple';
 import { shopDate } from '@/app/lib/admin/date';
 import { hasTable } from '@/app/lib/admin/schema-features';
+import { limitSql, pageInfo, readPage } from '@/app/lib/admin/paging';
 
 async function GETHandler(request: Request) {
   const { error } = await requireRole('admin', 'manager');
@@ -17,14 +18,18 @@ async function GETHandler(request: Request) {
   let sql = 'SELECT * FROM purchases WHERE 1=1';
   const params: any[] = [];
   if (supplierId) { sql += ' AND supplier_id = ?'; params.push(supplierId); }
-  sql += ' ORDER BY created_at DESC LIMIT 300';
+  // ?page=N reaches every delivery; without it, the latest 300 as before.
+  const paging = readPage(searchParams);
+  const where = sql.slice('SELECT * FROM purchases'.length);
+  sql += paging ? ` ORDER BY created_at DESC, purchase_number DESC${limitSql(paging)}` : ' ORDER BY created_at DESC LIMIT 300';
   const purchases = await query(sql, params) as any[];
+  const [count] = paging ? (await query(`SELECT COUNT(*) AS total FROM purchases${where}`, params) as any[]) : [];
 
   // Attach items
   for (const p of purchases) {
     p.items = await query('SELECT * FROM purchase_items WHERE purchase_id = ?', [p.id]);
   }
-  return NextResponse.json({ purchases });
+  return NextResponse.json({ purchases, ...(paging ? pageInfo(paging, Number(count?.total ?? 0)) : {}) });
 }
 
 // Purchases raise stock and supplier balances — management only.

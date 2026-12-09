@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query, withDb } from '@/app/lib/db';
 import { requireRole } from '@/app/lib/admin/session';
+import { limitSql, pageInfo, readPage } from '@/app/lib/admin/paging';
 
 async function GETHandler(request: Request) {
   // The trail records who changed prices, cancelled bills and edited staff —
@@ -17,6 +18,16 @@ async function GETHandler(request: Request) {
   if (entity) { sql += ' AND entity = ?'; params.push(entity); }
   if (from)   { sql += ' AND DATE(created_at) >= ?'; params.push(from); }
   if (to)     { sql += ' AND DATE(created_at) <= ?'; params.push(to); }
+  // ?page=N reaches back through the whole log; without it, the latest 500 as before.
+  const paging = readPage(searchParams);
+  if (paging) {
+    const where = sql.slice('SELECT * FROM audit_logs'.length);
+    const [rows, [count]] = await Promise.all([
+      query(`${sql} ORDER BY created_at DESC, id DESC${limitSql(paging)}`, params),
+      query(`SELECT COUNT(*) AS total FROM audit_logs${where}`, params) as Promise<any[]>,
+    ]);
+    return NextResponse.json({ logs: rows, ...pageInfo(paging, Number(count?.total ?? 0)) });
+  }
   sql += ' ORDER BY created_at DESC LIMIT 500';
   return NextResponse.json({ logs: await query(sql, params) });
 }

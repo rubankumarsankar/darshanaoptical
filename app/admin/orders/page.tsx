@@ -7,7 +7,8 @@ import { useAdminFetch } from '@/app/lib/admin/useAdminFetch';
 import { adminPost, adminPut } from '@/app/lib/admin/api';
 import { daysBetween, initials, inr, shopDay, shortDate, waLink } from '@/app/lib/admin/simple';
 import s from '../_ui/simple.module.css';
-import { EmptyState, ErrorNote, PageHead, StatusTag } from '../_ui/parts';
+import { EmptyState, ErrorNote, PageHead, Pager, StatusTag } from '../_ui/parts';
+import type { PageInfo } from '@/app/lib/admin/paging';
 
 interface Order {
   id: string;
@@ -73,7 +74,11 @@ function Orders() {
   const today = shopDay();
 
   const orders = data?.orders ?? [];
-  const list = orders.filter((o) => tabOf(o) === tab);
+  // Handed over reaches back through every order, a page at a time.
+  const [donePage, setDonePage] = useState(1);
+  const { data: doneData, loading: doneLoading } = useAdminFetch<{ orders: Order[] } & PageInfo>(tab === 'done' ? '/api/admin/simple/orders' : null, { params: { page: String(donePage) } });
+  const list = tab === 'done' ? (doneData?.orders ?? orders.filter((o) => tabOf(o) === 'done')) : orders.filter((o) => tabOf(o) === tab);
+  const countFor = (t: Tab) => (t === 'done' && doneData ? doneData.total : orders.filter((o) => tabOf(o) === t).length);
 
   const setTab = (t: Tab) => router.replace(`/admin/orders?tab=${t}`, { scroll: false });
 
@@ -111,7 +116,7 @@ function Orders() {
       <div role="tablist" aria-label="Order status" className={s.tabs} style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', maxWidth: 760 }}>
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={s.tabBtn} onClick={() => setTab(t.id)}>
-            <span className={s.tabCount}>{orders.filter((o) => tabOf(o) === t.id).length}</span>
+            <span className={s.tabCount}>{countFor(t.id)}</span>
             <span className={s.tabLabel}>{t.label}</span>
           </button>
         ))}
@@ -202,6 +207,7 @@ function Orders() {
           );
         })}
       </div>
+      {tab === 'done' && <Pager info={doneData} onPage={setDonePage} busy={doneLoading} />}
     </>
   );
 }

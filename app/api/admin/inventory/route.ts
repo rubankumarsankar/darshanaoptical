@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query, withDb } from '@/app/lib/db';
 import { requireSession } from '@/app/lib/admin/session';
 import { shopDate } from '@/app/lib/admin/date';
+import { limitSql, pageInfo, readPage } from '@/app/lib/admin/paging';
 
 // GET /api/admin/inventory?from=YYYY-MM-DD&to=YYYY-MM-DD
 //
@@ -16,6 +17,20 @@ async function GETHandler(request: Request) {
   const today = shopDate();
   const from = searchParams.get('from') || `${today.slice(0, 7)}-01`;
   const to = searchParams.get('to') || today;
+
+  // ?moves=1&page=N[&month=YYYY-MM]: only the stock history, a page at a time,
+  // for any month (this month by default), so old movements can be looked up.
+  const paging = readPage(searchParams);
+  if (searchParams.get('moves') === '1' && paging) {
+    const asked = searchParams.get('month') ?? '';
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : today.slice(0, 7);
+    const inMonth = "DATE_FORMAT(CONVERT_TZ(created_at,'+00:00','+05:30'), '%Y-%m') = ?";
+    const [movements, [count]] = await Promise.all([
+      query(`SELECT * FROM stock_movements WHERE ${inMonth} ORDER BY created_at DESC, id DESC${limitSql(paging)}`, [month]),
+      query(`SELECT COUNT(*) AS total FROM stock_movements WHERE ${inMonth}`, [month]) as Promise<any[]>,
+    ]);
+    return NextResponse.json({ month, movements, ...pageInfo(paging, Number(count?.total ?? 0)) });
+  }
 
   const [products, movements, totals] = await Promise.all([
     query("SELECT * FROM products WHERE status='active' ORDER BY category, brand, name LIMIT 1000"),

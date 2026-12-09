@@ -6,6 +6,13 @@ import { money, periodRange, type Period } from '@/app/lib/admin/simple';
 
 const PERIODS: readonly Period[] = ['today', 'week', 'month'];
 
+/** First and last day of YYYY-MM; the current month stops at today. */
+function monthRange(month: string, today: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  return { from: `${month}-01`, to: last < today ? last : today };
+}
+
 // GET /api/admin/simple/money?period=today|week|month — managers and admins.
 //
 // Money in = payments received in the period (refund rows are negative, so a
@@ -15,9 +22,14 @@ async function GETHandler(request: Request) {
   const { error } = await requireRole('admin', 'manager');
   if (error) return error;
 
-  const requested = new URL(request.url).searchParams.get('period') as Period | null;
+  const { searchParams } = new URL(request.url);
+  const requested = searchParams.get('period') as Period | null;
   const period: Period = requested && PERIODS.includes(requested) ? requested : 'today';
-  const { from, to } = periodRange(period, shopDate());
+  const today = shopDate();
+  // ?month=YYYY-MM looks at a whole past month instead (never one in the future).
+  const askedMonth = searchParams.get('month') ?? '';
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(askedMonth) && askedMonth <= today.slice(0, 7) ? askedMonth : null;
+  const { from, to } = month ? monthRange(month, today) : periodRange(period, today);
 
   const [[paidIn], [spent], owing, paymentRows, expenseRows] = await Promise.all([
     query(`SELECT COALESCE(SUM(amount),0) AS total FROM payments WHERE DATE(CONVERT_TZ(payment_date,'+00:00','+05:30')) BETWEEN ? AND ?`, [from, to]) as Promise<any[]>,

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useAdminFetch } from '@/app/lib/admin/useAdminFetch';
 import { adminDelete, adminPost } from '@/app/lib/admin/api';
-import { EXPENSE_WORDS, inr, shopDay, shortDate, waLink, type Period } from '@/app/lib/admin/simple';
+import { EXPENSE_WORDS, inr, monthName, shopDay, shortDate, waLink, type Period } from '@/app/lib/admin/simple';
 import s from '../_ui/simple.module.css';
 import { EmptyState, ErrorNote, MoneyStat, PageHead } from '../_ui/parts';
 
@@ -28,7 +28,9 @@ const PERIODS: { id: Period; label: string }[] = [
 
 export default function MoneyPage() {
   const [period, setPeriod] = useState<Period>('today');
-  const { data, loading, error, refetch } = useAdminFetch<MoneyData>('/api/admin/simple/money', { params: { period } });
+  // A whole earlier month, picked from "Older month"; null means the chips above.
+  const [olderMonth, setOlderMonth] = useState<string | null>(null);
+  const { data, loading, error, refetch } = useAdminFetch<MoneyData>('/api/admin/simple/money', { params: olderMonth ? { period: 'month', month: olderMonth } : { period } });
   const [tab, setTab] = useState<Tab>('owing');
   const [deleting, setDeleting] = useState<MoneyData['expenses'][number] | null>(null);
   const [actionError, setActionError] = useState('');
@@ -54,11 +56,34 @@ export default function MoneyPage() {
 
       <div role="tablist" aria-label="Period" className={s.row} style={{ gap: 8 }}>
         {PERIODS.map((p) => (
-          <button key={p.id} type="button" role="tab" aria-selected={period === p.id} className={s.chip} onClick={() => setPeriod(p.id)}>
+          <button
+            key={p.id}
+            type="button"
+            role="tab"
+            aria-selected={!olderMonth && period === p.id}
+            className={s.chip}
+            onClick={() => {
+              setPeriod(p.id);
+              setOlderMonth(null);
+            }}
+          >
             {p.label}
           </button>
         ))}
+        <label className={s.row} style={{ gap: 8, fontWeight: 700 }}>
+          Older month
+          <input
+            type="month"
+            className={s.input}
+            style={{ width: 'auto' }}
+            value={olderMonth ?? ''}
+            max={shopDay().slice(0, 7)}
+            onChange={(e) => setOlderMonth(e.target.value || null)}
+            aria-label="Pick any earlier month"
+          />
+        </label>
       </div>
+      {olderMonth && <p className={s.help} style={{ margin: 0 }}>Showing all of {monthName(olderMonth, true)}.</p>}
 
       <ErrorNote>{error}</ErrorNote>
 

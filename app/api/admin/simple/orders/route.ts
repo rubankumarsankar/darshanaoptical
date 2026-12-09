@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { query, withDb } from '@/app/lib/db';
 import { requireSession } from '@/app/lib/admin/session';
 import { validate } from '@/app/lib/admin/validation';
+import { limitSql, pageInfo, readPage } from '@/app/lib/admin/paging';
 
 // GET /api/admin/simple/orders
 //
@@ -11,12 +12,15 @@ import { validate } from '@/app/lib/admin/validation';
 // lens_ordered, in_process), ready for pickup, and recently handed over. Each
 // ready order says whether the customer has been told; that is recorded as a
 // NOTIFY_READY audit entry rather than a new column, so no schema change.
-async function GETHandler() {
+async function GETHandler(request: Request) {
   const { error } = await requireSession();
   if (error) return error;
 
-  const [open, handed] = await Promise.all([
-    query(
+  // ?page=N: only handed-over orders, a page at a time, so old ones can be found.
+  const paging = readPage(new URL(request.url).searchParams);
+
+  const [open, handed, handedCount] = await Promise.all([
+    paging ? Promise.resolve([]) : query(
       `SELECT i.id, i.invoice_number, i.customer_id, i.customer_name, i.customer_phone, i.frame_product, i.lens_product,
               i.order_status, i.expected_date, i.balance, i.updated_at,
               EXISTS (SELECT 1 FROM audit_logs a WHERE a.entity = 'invoice' AND a.entity_id = i.id AND a.action = 'NOTIFY_READY') AS told
@@ -29,8 +33,9 @@ async function GETHandler() {
       `SELECT id, invoice_number, customer_id, customer_name, customer_phone, frame_product, lens_product,
               order_status, expected_date, balance, delivered_at
          FROM invoices WHERE order_status = 'delivered'
-        ORDER BY delivered_at DESC LIMIT 30`,
+        ORDER BY delivered_at DESC, invoice_number DESC ${paging ? limitSql(paging) : 'LIMIT 30'}`,
     ),
+    paging ? query("SELECT COUNT(*) AS total FROM invoices WHERE order_status = 'delivered'") : Promise.resolve([]),
   ]);
 
   const shape = (r: any) => ({
@@ -47,6 +52,10 @@ async function GETHandler() {
     since: r.delivered_at ?? r.updated_at ?? null,
   });
 
+  if (paging) {
+    const total = Number((handedCount as any[])[0]?.total ?? 0);
+    return NextResponse.json({ orders: (handed as any[]).map(shape), ...pageInfo(paging, total) });
+  }
   return NextResponse.json({ orders: [...(open as any[]), ...(handed as any[])].map(shape) });
 }
 

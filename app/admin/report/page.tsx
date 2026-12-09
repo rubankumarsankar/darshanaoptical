@@ -80,7 +80,20 @@ export default function MonthlyReportPage() {
             {monthName(m)}
           </button>
         ))}
+        <label className={s.row} style={{ gap: 8, fontWeight: 700 }}>
+          Older month
+          <input
+            type="month"
+            className={s.input}
+            style={{ width: 'auto' }}
+            value={month}
+            max={months[0]}
+            onChange={(e) => e.target.value && setMonth(e.target.value)}
+            aria-label="Pick any older month"
+          />
+        </label>
       </div>
+      {!months.includes(month) && <p className={s.help} style={{ margin: 0 }}>Showing {monthName(month, true)}.</p>}
 
       <ErrorNote>{error}</ErrorNote>
       {loading && !data && <EmptyState>Working out the numbers…</EmptyState>}

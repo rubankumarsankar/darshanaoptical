@@ -7,7 +7,8 @@ import { useAdminFetch } from '@/app/lib/admin/useAdminFetch';
 import { adminPost, adminPut } from '@/app/lib/admin/api';
 import { longDate, shopDay, shortDate, telLink, waLink } from '@/app/lib/admin/simple';
 import s from '../_ui/simple.module.css';
-import { EmptyState, ErrorNote, PageHead, StatusTag } from '../_ui/parts';
+import { EmptyState, ErrorNote, PageHead, Pager, StatusTag } from '../_ui/parts';
+import type { PageInfo } from '@/app/lib/admin/paging';
 
 interface Booking {
   id: number;
@@ -56,7 +57,8 @@ const STATUS_WORDS: Record<Booking['status'], string> = { pending: 'New', confir
 // Every booking from the website or the counter, newest first, any date.
 function AllBookings() {
   const [status, setStatus] = useState<'all' | Booking['status']>('all');
-  const { data, loading, error, refetch } = useAdminFetch<{ appointments: Appointment[] }>('/api/admin/bookings', { params: { status } });
+  const [page, setPage] = useState(1);
+  const { data, loading, error, refetch } = useAdminFetch<{ appointments: Appointment[] } & PageInfo>('/api/admin/bookings', { params: { status, page: String(page) } });
   const [busy, setBusy] = useState<number | null>(null);
   const [actionError, setActionError] = useState('');
   const list = data?.appointments ?? [];
@@ -79,7 +81,16 @@ function AllBookings() {
       <PageHead title="All bookings" sub="Every eye test booking from the website and the counter, newest first." />
       <div role="group" aria-label="Filter" className={s.row} style={{ gap: 8, marginBottom: 16 }}>
         {(['all', 'pending', 'confirmed', 'completed', 'cancelled'] as const).map((k) => (
-          <button key={k} type="button" aria-pressed={status === k} className={s.chip} onClick={() => setStatus(k)}>
+          <button
+            key={k}
+            type="button"
+            aria-pressed={status === k}
+            className={s.chip}
+            onClick={() => {
+              setStatus(k);
+              setPage(1);
+            }}
+          >
             {k === 'all' ? 'All' : STATUS_WORDS[k]}
           </button>
         ))}
@@ -118,6 +129,7 @@ function AllBookings() {
           );
         })}
       </div>
+      <Pager info={data} onPage={setPage} busy={loading} />
     </>
   );
 }
@@ -136,8 +148,9 @@ function Bookings() {
   const router = useRouter();
   const param = useSearchParams().get('view');
   const view: View = param === 'messages' || param === 'all' ? param : 'tests';
-  const { data: msgData } = useAdminFetch<{ inquiries: Inquiry[] }>('/api/admin/bookings');
-  const newMessages = (msgData?.inquiries ?? []).filter((m) => m.status === 'new').length;
+  // One row is enough: only the count of new messages is needed for the tab.
+  const { data: msgData } = useAdminFetch<{ new_count: number }>('/api/admin/bookings', { params: { list: 'inquiries', page: '1', per: '1' } });
+  const newMessages = msgData?.new_count ?? 0;
   const go = (v: View) => router.replace(v === 'tests' ? '/admin/bookings' : `/admin/bookings?view=${v}`, { scroll: false });
 
   return (
@@ -194,14 +207,37 @@ function EyeTestBookings() {
   };
 
   const days = data?.days ?? [0, 1, 2].map((i) => ({ day: shopDay(i), count: 0 }));
+  const today = shopDay();
+  // Earlier days are for looking back: no adding, starting or cancelling there.
+  const past = day < today;
 
   return (
     <>
-      <PageHead title="Bookings" sub={longDate(day)}>
-        <button type="button" className={`${s.btn} ${s.btnDark}`} aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
-          + Add booking
-        </button>
+      <PageHead title="Bookings" sub={`${longDate(day)}${past ? ' · past day' : ''}`}>
+        {!past && (
+          <button type="button" className={`${s.btn} ${s.btnDark}`} aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
+            + Add booking
+          </button>
+        )}
       </PageHead>
+
+      <div role="group" aria-label="Pick a day" className={s.row} style={{ gap: 8 }}>
+        <button type="button" className={`${s.btn} ${s.btnLight}`} onClick={() => setDay(addDays(day, -1))} aria-label="Previous day">
+          ‹ Previous day
+        </button>
+        <label className={s.row} style={{ gap: 8, fontWeight: 700 }}>
+          <span className={s.srOnly}>Go to date</span>
+          <input type="date" className={s.input} style={{ width: 'auto' }} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
+        </label>
+        <button type="button" className={`${s.btn} ${s.btnLight}`} onClick={() => setDay(addDays(day, 1))} aria-label="Next day">
+          Next day ›
+        </button>
+        {day !== today && (
+          <button type="button" className={`${s.btn} ${s.btnSoft}`} onClick={() => setDay(today)}>
+            Back to today
+          </button>
+        )}
+      </div>
 
       <div role="tablist" aria-label="Day" className={s.row} style={{ gap: 10 }}>
         {days.map((d, i) => (
@@ -219,7 +255,7 @@ function EyeTestBookings() {
         ))}
       </div>
 
-      {adding && (
+      {adding && !past && (
         <AddBooking
           day={day}
           onSaved={() => {
@@ -278,6 +314,15 @@ function EyeTestBookings() {
               </span>
               {done ? (
                 <StatusTag tone="good">Done</StatusTag>
+              ) : past ? (
+                <span className={s.row} style={{ gap: 8 }}>
+                  <StatusTag>No eye test saved</StatusTag>
+                  {tel && (
+                    <a href={tel} className={`${s.btn} ${s.btnSoft}`} aria-label={`Call ${b.name}`}>
+                      Call
+                    </a>
+                  )}
+                </span>
               ) : (
                 <span className={s.row} style={{ gap: 8 }}>
                   {b.status === 'confirmed' && <StatusTag tone="orange">Here now</StatusTag>}
@@ -301,6 +346,13 @@ function EyeTestBookings() {
       <p className={s.help}>Bookings made on your website appear here automatically.</p>
     </>
   );
+}
+
+/** "2026-12-09" plus n days, as a "YYYY-MM-DD" date (worked in UTC so no time zone shifts the day). */
+function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
 /** "17:05" → "05:05 PM", the format the bookings API and website use. */
@@ -359,12 +411,14 @@ function AddBooking({ day, onSaved }: { day: string; onSaved: () => void }) {
 }
 
 function Messages() {
-  const { data, loading, error, refetch } = useAdminFetch<{ inquiries: Inquiry[] }>('/api/admin/bookings');
   const [showClosed, setShowClosed] = useState(false);
+  const [page, setPage] = useState(1);
+  const { data, loading, error, refetch } = useAdminFetch<{ inquiries: Inquiry[] } & PageInfo>('/api/admin/bookings', {
+    params: { list: 'inquiries', page: String(page), ...(showClosed ? { closed: '1' } : {}) },
+  });
   const [busy, setBusy] = useState<number | null>(null);
   const [actionError, setActionError] = useState('');
-  const all = data?.inquiries ?? [];
-  const list = all.filter((m) => showClosed || m.status !== 'closed');
+  const list = data?.inquiries ?? [];
 
   const setStatus = async (m: Inquiry, status: Inquiry['status']) => {
     setBusy(m.id);
@@ -431,11 +485,18 @@ function Messages() {
             </div>
           );
         })}
-        {all.some((m) => m.status === 'closed') && (
-          <button type="button" className={`${s.btn} ${s.btnLight}`} style={{ alignSelf: 'flex-start' }} onClick={() => setShowClosed((v) => !v)}>
-            {showClosed ? 'Hide closed messages' : 'Show closed messages'}
-          </button>
-        )}
+        <Pager info={data} onPage={setPage} busy={loading} />
+        <button
+          type="button"
+          className={`${s.btn} ${s.btnLight}`}
+          style={{ alignSelf: 'flex-start' }}
+          onClick={() => {
+            setShowClosed((v) => !v);
+            setPage(1);
+          }}
+        >
+          {showClosed ? 'Hide closed messages' : 'Show closed messages too'}
+        </button>
       </div>
     </>
   );
